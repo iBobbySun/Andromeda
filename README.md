@@ -1,147 +1,149 @@
 <div align="center">
 
-<img src="https://raw.githubusercontent.com/Sonerbt/Andromeda/main/Geranium/Assets.xcassets/AppIcon.appiconset/geranium.png" width="150" style="border-radius: 32px;" />
+<img src="Geranium/Assets.xcassets/AppIcon.appiconset/geranium.png" width="150" style="border-radius: 32px;" />
 
 # Andromeda
-### The Ultimate iOS Utility — by son3ra1n
+### 功能强大的 iOS TrollStore 定位模拟与系统工具箱
 
-[![iOS](https://img.shields.io/badge/iOS-15.0%2B-indigo.svg?style=for-the-badge&logo=apple)](https://github.com/Sonerbt/Andromeda)
+<p><b>简体中文</b> | <a href="README_EN.md">English</a></p>
+
+[![iOS](https://img.shields.io/badge/iOS-15.0%2B-indigo.svg?style=for-the-badge&logo=apple)](https://github.com/iBobbySun/Andromeda)
 [![TrollStore](https://img.shields.io/badge/Requires-TrollStore-purple.svg?style=for-the-badge)](https://github.com/opa334/TrollStore)
-[![License](https://img.shields.io/badge/License-GPL--3.0-blue.svg?style=for-the-badge)](LICENSE)
+[![License](https://img.shields.io/badge/License-GPL--3.0-blue.svg?style=for-the-badge)](LICENSE.md)
 [![Version](https://img.shields.io/badge/Version-2.6.0-green.svg?style=for-the-badge)](https://github.com/iBobbySun/Andromeda/releases)
 
-**Andromeda** is a powerful, modern iOS utility app featuring location simulation, system cleaning, daemon management, and much more — all wrapped in a stunning glassmorphism UI.
+**Andromeda** 是一款面向巨魔（TrollStore）设备的现代 iOS 实用工具，集成了高精度定位模拟、路线导航回放、系统垃圾清理与后台守护进程管理等功能。
 
 </div>
 
 ---
 
-## ✨ Features
+## 🆕 v2.6.0 更新内容
 
-### 🌍 LocSim Pro — Advanced Location Simulator
-- **🕹️ Real-time Joystick** — Move your GPS instantly with 4 speed modes (Walk, Run, Bike, Car)
-- **🛣️ Route Simulation** — Follow paths automatically with speed multipliers
-- **📂 GPX Support** — Import your own route files for automated movement
-- **📱 App Profiles** — Custom location presets per app (Tinder, PoGo, etc.)
-- **🎛️ Quick Menu** — New sidebar for instant tool access
-- **⭐ Favorites v2** — One-tap location saving
-- **⏱️ Auto-Stop Timer** — Automatically turn off LocSim (15m to 2h)
+完整更新日志请查看 [CHANGELOG.md](CHANGELOG.md)。
 
-### 🧹 Cleaner & Analyzer
-- **📊 Storage Dashboard** — Beautiful interactive donut chart for storage breakdown
-- **🧹 System Cleaner** — Clean junk, caches, and temp files with real-time progress
-- **⚙️ Configurable Filters** — Minimum file size control and Safe Mode
-
-### 🚩 Utilities
-- **Daemons Manager** — Enable / Disable system daemons safely
-- **Supervise** — Device oversight and supervision tools
-- **ByeTime** — Disable Screen Time restrictions (iCloud supported)
+- **🌐 中国大陆坐标系纠偏与海外零偏移兼容**：统一内部状态、收藏夹、App 配置文件、导航轨迹与底层定位输出为标准 **WGS-84**，彻底修复收藏/配置二次纠偏偏移 300–600m 的问题；使用中国大陆+海南岛精确边界并显式排除港澳台及日韩、东南亚、欧美等海外区域（出国零偏移）；支持 WGS-84 / GCJ-02 / BD-09 互转、快捷粘贴坐标、地图分享扩展同步纠偏，并在设置页提供「自动 / 关闭 / 始终开启」切换。
+- **🛣️ 路线收藏夹与精细速度控制**：支持将苹果地图规划路线与 GPX 轨迹保存至收藏夹离线一键回放；修复 GPX 仅取首尾点的问题，导入支持选择源坐标系并按完整轨迹回放；模拟导航速度步进由 `0.5x` 精细化为 `0.1x`（驾车模式 5–500 km/h，**每格精确 5 km/h**）。
+- **⭐ 收藏夹体验全面升级**：添加地点支持 **搜索地点**（自动转 WGS-84）、当前模拟位置与手动输入；地点列表与路线列表均支持 **左滑编辑 / 删除**（可修改坐标、坐标系、出行方式、默认速度，并在路线编辑页重新搜索起终点重新算路覆盖原轨迹）。
+- **🇨🇳 完整简体中文界面**：补充 215+ 条 `zh-Hans` 简体中文本地化文案（共 358 词条），并修复设置页语言切换重置问题（支持「跟随系统」）。
 
 ---
 
-## 🆕 What's New in v2.6.0
+## ✨ 核心功能
 
-For full details, see [CHANGELOG.md](CHANGELOG.md).
+### 🌍 LocSim Pro — 高级定位模拟
+- **🗺️ 国内外精确坐标适配** — 中国大陆自动执行 GCJ-02 纠偏，中国港澳台及海外地区零偏移直接使用国际标准 WGS-84
+- **🕹️ 实时虚拟摇杆** — 支持步行、跑步、骑行、驾车 4 档速度实时移动定位
+- **🛣️ 模拟路线导航** — 按苹果地图规划路线自动模拟移动，支持 `0.1x` 精细倍率调速（驾车每格 5 km/h）
+- **📂 GPX 轨迹导入** — 导入 `.gpx` 文件并选择坐标系（WGS-84 / GCJ-02 / BD-09），完整还原轨迹回放
+- **⭐ 收藏夹 v2（地点 & 路线）** — 支持搜索地点、手动/粘贴坐标添加收藏，左滑编辑地点信息、导航参数或重新算路
+- **📱 App 独立定位配置** — 按应用预设不同虚拟位置（支持坐标纠偏转换）
+- **🎛️ 快捷侧边菜单** — 地图界面一键呼出常用工具
+- **⏱️ 定时自动停止** — 支持 15 分钟至 2 小时自动停止定位模拟
 
-- **🌐 China Coordinate Offset Fix & Overseas Compatibility**: Unified internal storage, favorites, app profiles, route points, and `CLSimulationManager` output on standard **WGS-84**; eliminated double GCJ-02 shift bugs; upgraded boundary detection (Mainland China + Hainan polygon excluding HK/Macau/Taiwan/overseas with zero shift abroad); added iterative GCJ-02 ↔ WGS-84 (< 0.01m), BD-09 conversion, quick coordinate paste, Share Extension sync, and a configurable correction toggle (`Auto / Off / Always`) in Settings.
-- **🛣️ Route Favorites & Fine-Grained Speed Control**: Save Apple Maps and full-track GPX routes (with WGS-84 / GCJ-02 / BD-09 source CRS selection) to Favorites for one-tap offline replay; refined navigation speed slider to `0.1x` increments (**5 km/h** steps in driving mode, 5–500 km/h).
-- **⭐ Enhanced Favorites Management**: Search places directly via `MKLocalSearch` when adding favorites; swipe left on saved locations or routes to **Edit** or **Delete** (including editing coordinates/CRS, travel mode, default speed, and recalculating/replacing route paths with Apple Maps).
-- **🇨🇳 Simplified Chinese Localization**: Added 215+ `zh-Hans` translations across LocSim, Navigation, Favorites, Settings, Quick Menu, and Joystick views, plus fixed the in-app language picker reset bug (`System Default` supported).
+### 🧹 系统清理与存储分析
+- **📊 存储空间看板** — 可视化环形图表展示各类存储占用
+- **🧹 系统垃圾清理** — 实时清理系统缓存、临时文件与残留垃圾
+- **⚙️ 安全过滤配置** — 支持最小文件体积阈值与安全模式保护
+
+### 🚩 实用工具
+- **守护进程管理（Daemons Manager）** — 安全启用或禁用系统后台守护进程
+- **设备监管（Supervise）** — 启用或管理设备监管状态
+- **ByeTime** — 解除屏幕使用时间限制（支持 iCloud 场景）
 
 ---
 
-## 🎥 Demo Video
+## 🎥 演示视频
 
 <div align="center">
-  <p>Click the image below to watch Andromeda's realistic route simulation in action:</p>
+  <p>点击下方封面查看 Andromeda 路线模拟实际效果：</p>
 
-  [![Watch the video](Media/locsim_main.png)](https://github.com/Sonerbt/Andromeda/raw/main/Media/route_simulation.mov)
+  [![观看演示视频](Media/locsim_main.png)](https://github.com/iBobbySun/Andromeda/raw/main/Media/route_simulation.mov)
 
-  *(Clicking will open the video in a new tab)*
+  *(点击后将在新标签页打开视频)*
 </div>
 
 ---
 
-## 📱 Screenshots
+## 📱 界面截图
 
 <div align="center">
-  <h3>✨ New v2.5.2 Features</h3>
+  <h3>✨ 功能预览</h3>
   <table style="border: none;">
     <tr>
-      <td align="center"><b>Storage Analyzer</b><br/><img src="Assets/Screenshots/storage_analyzer.png" width="220" /></td>
-      <td align="center"><b>Cleaner (Result)</b><br/><img src="Assets/Screenshots/cleaner_success.png" width="220" /></td>
-      <td align="center"><b>LocSim Pro</b><br/><img src="Assets/Screenshots/locsim_pro.png" width="220" /></td>
+      <td align="center"><b>存储分析</b><br/><img src="Assets/Screenshots/storage_analyzer.png" width="220" /></td>
+      <td align="center"><b>清理结果</b><br/><img src="Assets/Screenshots/cleaner_success.png" width="220" /></td>
+      <td align="center"><b>定位模拟</b><br/><img src="Assets/Screenshots/locsim_pro.png" width="220" /></td>
     </tr>
   </table>
 
-  <h3>📱 App Interface</h3>
+  <h3>📱 核心界面</h3>
   <table style="border: none;">
     <tr>
-      <td align="center"><b>Search</b><br/><img src="Media/locsim_search.png" width="180" /></td>
-      <td align="center"><b>Route Selection</b><br/><img src="Media/cleaner_view.png" width="180" /></td>
-      <td align="center"><b>Route Details</b><br/><img src="Media/settings_view.png" width="180" /></td>
-      <td align="center"><b>Map View</b><br/><img src="Media/locsim_main.png" width="180" /></td>
+      <td align="center"><b>地点搜索</b><br/><img src="Media/locsim_search.png" width="180" /></td>
+      <td align="center"><b>路线选择</b><br/><img src="Media/cleaner_view.png" width="180" /></td>
+      <td align="center"><b>路线详情</b><br/><img src="Media/settings_view.png" width="180" /></td>
+      <td align="center"><b>地图主界面</b><br/><img src="Media/locsim_main.png" width="180" /></td>
     </tr>
   </table>
 </div>
 
 ---
 
-## 🚀 Installation
+## 🚀 安装指南
 
-### Requirements
-- **iOS 15.0 - 17.0** (TrollStore supported versions)
-- [TrollStore](https://github.com/opa334/TrollStore) installed on your device
+### 运行环境要求
+- **iOS 15.0 - 17.0**（支持 TrollStore 的系统版本）
+- 设备已安装 [TrollStore](https://github.com/opa334/TrollStore)
 
-### Steps
+### 安装步骤
 
-1. Download the latest `Andromeda_v2.6.0.tipa` from the [**Releases**](https://github.com/iBobbySun/Andromeda/releases) page.
-2. Open **TrollStore** on your iPhone.
-3. Tap **+** and select the downloaded file.
-4. Tap **Install**.
-5. Launch **Andromeda** from your home screen. 🌌
+1. 前往 [**Releases**](https://github.com/iBobbySun/Andromeda/releases) 页面下载最新的 `Andromeda_v2.6.0.tipa`。
+2. 在 iPhone 上打开 **TrollStore**。
+3. 点击右上角 **+** 号并选择下载好的 `.tipa` 文件。
+4. 点击 **Install** 完成安装。
+5. 从桌面启动 **Andromeda** 即可使用。🌌
 
 ---
 
-## 🛠 Building from Source
+## 🛠 从源码编译
 
 ```bash
-# Clone the repository
-git clone https://github.com/Sonerbt/Andromeda.git
+# 克隆仓库
+git clone https://github.com/iBobbySun/Andromeda.git
 cd Andromeda
 
-# Open in Xcode
+# 使用 Xcode 打开工程
 open Geranium.xcodeproj
 
-# Build for your device (requires macOS + Xcode 15+)
-# Set scheme to "Geranium" and target to a generic iOS device
+# 编译设备安装包（需要 macOS + Xcode 15+）
+# 选择 Scheme 为 "Geranium"，使用 Release 配置，目标选择 Any iOS Device
 ```
 
 ---
 
-## 📜 Acknowledgments
+## 📜 致谢
 
-Andromeda was **inspired by and built upon** the excellent work of:
+本项目基于以下优秀开源项目二次开发与致谢：
 
-| Project | Author | Contribution |
-|---------|--------|-------------|
-| [Geranium](https://github.com/c22dev/Geranium) | [c22dev](https://github.com/c22dev) | Original project & core architecture |
-| [Geranium](https://github.com/BomberFish/Geranium) | [BomberFish](https://github.com/BomberFish) | Daemon listing |
+| 项目 | 作者 | 贡献说明 |
+|------|------|---------|
+| [Andromeda](https://github.com/Son3ra1n/Andromeda) | [son3ra1n](https://github.com/Son3ra1n) | 上游 Andromeda 分支及 LocSim Pro 核心特性 |
+| [Geranium](https://github.com/c22dev/Geranium) | [c22dev](https://github.com/c22dev) | 原版 Geranium 项目与核心架构 |
+| [Geranium](https://github.com/BomberFish/Geranium) | [BomberFish](https://github.com/BomberFish) | 守护进程列表实现 |
 
 ---
 
-## 📄 License
+## 📄 开源协议
 
-This project is licensed under the **GNU General Public License v3.0** — see the [LICENSE](LICENSE) file for details.
+本项目采用 **GNU General Public License v3.0** 协议开源 — 详情请参阅 [LICENSE.md](LICENSE.md)。
 
 ---
 
 <div align="center">
 
-Made with ❤️ and 🌌 by **son3ra1n**
-
 *"Reach for the stars."*
 
-⭐ **Star this repo if you find it useful!**
+⭐ **如果这个项目对你有帮助，欢迎点亮 Star！**
 
 </div>
