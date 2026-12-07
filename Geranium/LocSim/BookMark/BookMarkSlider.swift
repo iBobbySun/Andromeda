@@ -36,9 +36,11 @@ struct BookMarkSlider: View {
                 ForEach(bookmarks) { bookmark in
                     Button(action: {
                         close()
+                        lat = bookmark.lat
+                        long = bookmark.long
                         LocSimManager.startLocSim(location: CLLocation(coordinate: CLLocationCoordinate2D(latitude: bookmark.lat, longitude: bookmark.long), altitude: 0, horizontalAccuracy: 5, verticalAccuracy: 5, timestamp: Date()))
                         AlertKitAPI.present(
-                            title: "Started !",
+                            title: String(localized: "Started!"),
                             icon: .done,
                             style: .iOS17AppleMusic,
                             haptic: .success
@@ -67,8 +69,8 @@ struct BookMarkSlider: View {
                     Button(action: {
                         if lat != 0.00 && long != 0.00 {
                             UIApplication.shared.TextFieldAlert(
-                                title: "Enter bookmark name",
-                                textFieldPlaceHolder: "Example..."
+                                title: String(localized: "Enter bookmark name"),
+                                textFieldPlaceHolder: String(localized: "Example...")
                             ) { enteredText, _ in
                                 let bookmarkName = enteredText ?? "Unknown"
                                 result = BookMarkSave(lat: lat, long: long, name: bookmarkName)
@@ -146,7 +148,7 @@ struct BookMarkSlider: View {
         bookmarks.remove(atOffsets: offsets)
         updateBookmarks()
         AlertKitAPI.present(
-            title: "Deleted !",
+            title: String(localized: "Deleted!"),
             icon: .done,
             style: .iOS17AppleMusic,
             haptic: .success

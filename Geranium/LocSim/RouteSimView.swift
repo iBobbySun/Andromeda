@@ -9,7 +9,9 @@ struct RouteSimSheet: View {
     @ObservedObject var routeSimulator: RouteSimulator
     @Binding var mapRegion: MKCoordinateRegion?
     @Binding var isPresented: Bool
-    
+
+    @ObservedObject private var savedRouteManager = SavedRouteManager.shared
+
     @State private var startText: String = ""
     @State private var endText: String = ""
     @State private var startCoord: CLLocationCoordinate2D? = nil
@@ -23,22 +25,33 @@ struct RouteSimSheet: View {
     @State private var routeReady: Bool = false
     @State private var speedMultiplier: Double = 1.0
     @State private var showGPXPicker: Bool = false
-    
+
+    // GPX CRS selection
+    @State private var pendingGPXCoords: [CLLocationCoordinate2D] = []
+    @State private var pendingGPXName: String = ""
+    @State private var showGPXCRSDialog: Bool = false
+
+    // Save route
+    @State private var showSaveRouteSheet: Bool = false
+    @State private var saveRouteName: String = ""
+
+    // Quick saved routes picker
+    @State private var showSavedRoutesSheet: Bool = false
+
     enum ActiveField {
         case none, start, end
     }
-    
+
     var body: some View {
         NavigationView {
             ScrollView {
                 VStack(spacing: 16) {
-                    // MARK: - Route Status (when simulating)
                     if routeSimulator.isSimulating {
                         simulationStatusCard
                     } else {
                         // MARK: - Start Point
                         locationCard(
-                            title: "Start Point",
+                            title: String(localized: "Start Point"),
                             icon: "play.circle.fill",
                             iconColor: .green,
                             text: $startText,
@@ -47,15 +60,14 @@ struct RouteSimSheet: View {
                             selectedCoord: startCoord,
                             field: .start
                         )
-                        
-                        // Arrow between cards
+
                         Image(systemName: "arrow.down.circle.fill")
                             .font(.title2)
                             .foregroundColor(.accentColor)
-                        
+
                         // MARK: - End Point
                         locationCard(
-                            title: "Destination",
+                            title: String(localized: "Destination"),
                             icon: "flag.checkered.circle.fill",
                             iconColor: .red,
                             text: $endText,
@@ -64,23 +76,27 @@ struct RouteSimSheet: View {
                             selectedCoord: endCoord,
                             field: .end
                         )
-                        
+
                         // MARK: - Travel Mode
                         VStack(alignment: .leading, spacing: 8) {
                             Text("Travel Mode")
                                 .font(.headline)
                                 .padding(.horizontal)
-                            
+
                             HStack(spacing: 12) {
                                 ForEach(TravelMode.allCases, id: \.self) { mode in
                                     Button(action: {
                                         selectedMode = mode
-                                        routeReady = false
+                                        if routeSimulator.currentRouteSource == .gpx || (routeReady && routeSimulator.availableRoutes.isEmpty) {
+                                            routeSimulator.updateSpeedAndMode(mode: mode, speedMult: speedMultiplier)
+                                        } else {
+                                            routeReady = false
+                                        }
                                     }) {
                                         VStack(spacing: 4) {
                                             Image(systemName: mode.icon)
                                                 .font(.title2)
-                                            Text(mode.rawValue)
+                                            Text(mode.localizedName)
                                                 .font(.caption)
                                         }
                                         .frame(maxWidth: .infinity)
@@ -102,7 +118,7 @@ struct RouteSimSheet: View {
                             }
                             .padding(.horizontal)
                         }
-                        
+
                         // MARK: - Speed Multiplier
                         VStack(alignment: .leading, spacing: 4) {
                             HStack {
@@ -114,72 +130,97 @@ struct RouteSimSheet: View {
                                     .foregroundColor(.secondary)
                             }
                             .padding(.horizontal)
-                            
-                            Slider(value: $speedMultiplier, in: 0.5...10.0, step: 0.5)
+
+                            Slider(value: $speedMultiplier, in: 0.1...10.0, step: 0.1)
                                 .padding(.horizontal)
-                                .onChange(of: speedMultiplier) { _ in
-                                    routeReady = false
+                                .onChange(of: speedMultiplier) { newSpeed in
+                                    if routeSimulator.hasLoadedRoute {
+                                        routeSimulator.updateSpeedAndMode(mode: selectedMode, speedMult: newSpeed)
+                                    } else {
+                                        routeReady = false
+                                    }
                                 }
                         }
-                        
+
                         // MARK: - Calculate Button
-                                Button(action: calculateRoute) {
-                                    HStack {
-                                        if routeSimulator.isCalculatingRoute {
-                                            ProgressView()
-                                                .scaleEffect(0.8)
-                                                .tint(.white)
-                                        } else {
-                                            Image(systemName: "point.topleft.down.to.point.bottomright.curvepath.fill")
-                                        }
-                                        Text(routeSimulator.isCalculatingRoute ? "Calculating..." : "Calculate Routes")
-                                    }
-                                    .frame(maxWidth: .infinity)
-                                    .padding()
-                                    .background(
-                                        RoundedRectangle(cornerRadius: 14)
-                                            .fill((startCoord != nil && endCoord != nil) ?
-                                                  Color.indigo : Color.gray)
-                                    )
-                                    .foregroundColor(.white)
-                                    .font(.headline)
+                        Button(action: calculateRoute) {
+                            HStack {
+                                if routeSimulator.isCalculatingRoute {
+                                    ProgressView()
+                                        .scaleEffect(0.8)
+                                        .tint(.white)
+                                } else {
+                                    Image(systemName: "point.topleft.down.to.point.bottomright.curvepath.fill")
                                 }
+                                Text(routeSimulator.isCalculatingRoute ? String(localized: "Calculating...") : String(localized: "Calculate Routes"))
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding()
+                            .background(
+                                RoundedRectangle(cornerRadius: 14)
+                                    .fill((startCoord != nil && endCoord != nil) ?
+                                          Color.indigo : Color.gray)
+                            )
+                            .foregroundColor(.white)
+                            .font(.headline)
+                        }
                         .disabled(startCoord == nil || endCoord == nil || routeSimulator.isCalculatingRoute)
                         .padding(.horizontal)
-                        
-                        // MARK: - Route Selection (shown after calculation)
-                        if routeReady && !routeSimulator.availableRoutes.isEmpty {
+
+                        // MARK: - Route Ready (Apple Maps or GPX / Saved)
+                        if (routeReady || routeSimulator.hasLoadedRoute) && routeSimulator.hasLoadedRoute {
                             VStack(alignment: .leading, spacing: 10) {
-                                HStack {
-                                    Image(systemName: "map.fill")
-                                        .foregroundColor(.accentColor)
-                                    Text("Select Route")
-                                        .font(.headline)
-                                    Spacer()
-                                    Text("\(routeSimulator.availableRoutes.count) route(s)")
-                                        .font(.caption)
-                                        .foregroundColor(.secondary)
-                                }
-                                .padding(.horizontal)
-                                
-                                ForEach(Array(routeSimulator.availableRoutes.enumerated()), id: \.element.id) { idx, option in
-                                    routeOptionCard(option: option, index: idx)
-                                }
-                                
-                                // Start button
-                                Button(action: startRoute) {
+                                if !routeSimulator.availableRoutes.isEmpty {
                                     HStack {
-                                        Image(systemName: "play.fill")
-                                        Text("Start Route Simulation")
+                                        Image(systemName: "map.fill")
+                                            .foregroundColor(.accentColor)
+                                        Text("Select Route")
+                                            .font(.headline)
+                                        Spacer()
+                                        Text("\(routeSimulator.availableRoutes.count) \(String(localized: "route(s)"))")
+                                            .font(.caption)
+                                            .foregroundColor(.secondary)
                                     }
-                                    .frame(maxWidth: .infinity)
-                                    .padding()
-                                    .background(
-                                        RoundedRectangle(cornerRadius: 14)
-                                            .fill(Color.green)
-                                    )
-                                    .foregroundColor(.white)
-                                    .font(.headline)
+                                    .padding(.horizontal)
+
+                                    ForEach(Array(routeSimulator.availableRoutes.enumerated()), id: \.element.id) { idx, option in
+                                        routeOptionCard(option: option, index: idx)
+                                    }
+                                } else {
+                                    loadedRouteSummaryCard
+                                }
+
+                                // Start & Save buttons
+                                HStack(spacing: 12) {
+                                    Button(action: startRoute) {
+                                        HStack {
+                                            Image(systemName: "play.fill")
+                                            Text("Start Route Simulation")
+                                        }
+                                        .frame(maxWidth: .infinity)
+                                        .padding()
+                                        .background(
+                                            RoundedRectangle(cornerRadius: 14)
+                                                .fill(Color.green)
+                                        )
+                                        .foregroundColor(.white)
+                                        .font(.headline)
+                                    }
+
+                                    Button(action: prepareSaveRoute) {
+                                        HStack(spacing: 6) {
+                                            Image(systemName: "star.fill")
+                                            Text("Save")
+                                        }
+                                        .padding(.horizontal, 18)
+                                        .padding(.vertical, 16)
+                                        .background(
+                                            RoundedRectangle(cornerRadius: 14)
+                                                .fill(Color.orange)
+                                        )
+                                        .foregroundColor(.white)
+                                        .font(.headline)
+                                    }
                                 }
                                 .padding(.horizontal)
                             }
@@ -190,81 +231,140 @@ struct RouteSimSheet: View {
             }
             .navigationTitle("Andromeda Navigation")
             .navigationBarTitleDisplayMode(.inline)
+            .onAppear {
+                if routeSimulator.hasLoadedRoute {
+                    routeReady = true
+                    selectedMode = routeSimulator.travelMode
+                    speedMultiplier = min(max(routeSimulator.speedMultiplier, 0.1), 10.0)
+                }
+            }
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
                     Button("Close") {
                         isPresented = false
                     }
                 }
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button(action: {
-                        routeSimulator.stopSimulation()
-                        routeReady = false
-                    }) {
-                        Image(systemName: "stop.circle.fill")
-                            .foregroundColor(.red)
-                            .font(.title3)
+                ToolbarItemGroup(placement: .navigationBarTrailing) {
+                    if routeSimulator.isSimulating {
+                        Button(action: {
+                            routeSimulator.stopSimulation()
+                            routeReady = false
+                        }) {
+                            Image(systemName: "stop.circle.fill")
+                                .foregroundColor(.red)
+                                .font(.title3)
+                        }
+                    } else {
+                        Button(action: { showSavedRoutesSheet = true }) {
+                            Image(systemName: "star.circle.fill")
+                                .foregroundColor(.orange)
+                                .font(.title3)
+                        }
+
+                        Button(action: { showGPXPicker = true }) {
+                            Image(systemName: "doc.badge.plus")
+                                .foregroundColor(.indigo)
+                                .font(.title3)
+                        }
                     }
-                    .opacity(routeSimulator.isSimulating ? 1 : 0)
-                    .disabled(!routeSimulator.isSimulating)
-                }
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button(action: { showGPXPicker = true }) {
-                        Image(systemName: "doc.badge.plus")
-                            .foregroundColor(.indigo)
-                            .font(.title3)
-                    }
-                    .opacity(routeSimulator.isSimulating ? 0 : 1)
-                    .disabled(routeSimulator.isSimulating)
                 }
             }
             .sheet(isPresented: $showGPXPicker) {
                 GPXDocumentPicker { url in
                     guard let result = GPXParser.parse(url: url), !result.isEmpty else {
-                        UIApplication.shared.alert(body: "Failed to parse GPX file or file is empty.")
+                        UIApplication.shared.alert(body: String(localized: "Failed to parse GPX file or file is empty."))
                         return
                     }
-                    
+
                     let coords = result.allCoordinates
                     if coords.count >= 2 {
-                        // Use first and last as start/end
-                        startCoord = coords.first
-                        endCoord = coords.last
-                        startText = "GPX Start"
-                        endText = "GPX End (\(coords.count) points)"
-                        
-                        // Fit map to route
-                        let centerLat = coords.map { $0.latitude }.reduce(0, +) / Double(coords.count)
-                        let centerLon = coords.map { $0.longitude }.reduce(0, +) / Double(coords.count)
-                        mapRegion = MKCoordinateRegion(
-                            center: CLLocationCoordinate2D(latitude: centerLat, longitude: centerLon),
-                            span: MKCoordinateSpan(latitudeDelta: 0.05, longitudeDelta: 0.05)
-                        )
-                        
-                        AlertKitAPI.present(title: "GPX Loaded! \(coords.count) pts", icon: .done, style: .iOS17AppleMusic, haptic: .success)
+                        let baseName = url.deletingPathExtension().lastPathComponent
+                        pendingGPXCoords = coords
+                        pendingGPXName = baseName.isEmpty ? result.name : baseName
+                        showGPXCRSDialog = true
+                    } else {
+                        UIApplication.shared.alert(body: String(localized: "GPX file must contain at least 2 points."))
                     }
                 }
             }
+            .confirmationDialog(
+                String(localized: "Select GPX Coordinate System"),
+                isPresented: $showGPXCRSDialog,
+                titleVisibility: .visible
+            ) {
+                Button(CoordinateSystem.wgs84.localizedDisplayName) {
+                    applyPendingGPX(crs: .wgs84)
+                }
+                Button(CoordinateSystem.gcj02.localizedDisplayName) {
+                    applyPendingGPX(crs: .gcj02)
+                }
+                Button(CoordinateSystem.bd09.localizedDisplayName) {
+                    applyPendingGPX(crs: .bd09)
+                }
+                Button("Cancel", role: .cancel) {
+                    pendingGPXCoords = []
+                }
+            } message: {
+                Text("Standard GPX uses WGS-84. Choose GCJ-02 or BD-09 only if exported directly from Amap/Tencent or Baidu Maps.")
+            }
+            .sheet(isPresented: $showSaveRouteSheet) {
+                saveRouteSheet
+            }
+            .sheet(isPresented: $showSavedRoutesSheet) {
+                savedRoutesPickerSheet
+            }
         }
     }
-    
+
+    // MARK: - Loaded GPX / Saved Route Summary
+    private var loadedRouteSummaryCard: some View {
+        HStack(spacing: 12) {
+            Image(systemName: routeSimulator.currentRouteSource == .gpx ? "doc.richtext.fill" : "star.fill")
+                .font(.title2)
+                .foregroundColor(routeSimulator.currentRouteSource == .gpx ? .indigo : .orange)
+                .frame(width: 40, height: 40)
+                .background(Color.indigo.opacity(0.12))
+                .clipShape(Circle())
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text(routeSimulator.currentRouteName.isEmpty ? String(localized: "Loaded Route") : routeSimulator.currentRouteName)
+                    .font(.subheadline)
+                    .fontWeight(.semibold)
+                HStack(spacing: 12) {
+                    Text(formattedDistance(routeSimulator.currentRouteDistance))
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                    Text("\(routeSimulator.totalPoints) \(String(localized: "pts"))")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                    Text("\(String(localized: "ETA:")) \(routeSimulator.estimatedTime)")
+                        .font(.caption)
+                        .foregroundColor(.accentColor)
+                }
+            }
+            Spacer()
+        }
+        .padding(12)
+        .background(.ultraThinMaterial)
+        .cornerRadius(14)
+        .padding(.horizontal)
+    }
+
     // MARK: - Route Option Card
     private func routeOptionCard(option: RouteOption, index: Int) -> some View {
         let isSelected = routeSimulator.selectedRouteIndex == index
         let routeColors: [Color] = [.blue, .orange, .purple, .pink]
         let color = routeColors[index % routeColors.count]
-        
+
         return Button(action: {
             routeSimulator.selectRoute(at: index)
-            // Show this route on map
             showRouteOnMap()
         }) {
             HStack(spacing: 12) {
-                // Color indicator
                 RoundedRectangle(cornerRadius: 4)
                     .fill(color)
                     .frame(width: 6, height: 50)
-                
+
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
                         Text(option.name)
@@ -280,7 +380,7 @@ struct RouteSimSheet: View {
                                 .cornerRadius(4)
                         }
                     }
-                    
+
                     HStack(spacing: 16) {
                         HStack(spacing: 4) {
                             Image(systemName: "ruler")
@@ -289,7 +389,7 @@ struct RouteSimSheet: View {
                                 .font(.caption)
                         }
                         .foregroundColor(.secondary)
-                        
+
                         HStack(spacing: 4) {
                             Image(systemName: "clock")
                                 .font(.caption2)
@@ -297,30 +397,29 @@ struct RouteSimSheet: View {
                                 .font(.caption)
                         }
                         .foregroundColor(.secondary)
-                        
+
                         HStack(spacing: 4) {
                             Image(systemName: "point.3.connected.trianglepath.dotted")
                                 .font(.caption2)
-                            Text("\(option.route.polyline.pointCount) pts")
+                            Text("\(option.route.polyline.pointCount) \(String(localized: "pts"))")
                                 .font(.caption)
                         }
                         .foregroundColor(.secondary)
                     }
-                    
-                    // Simulated ETA with speed multiplier
+
                     if speedMultiplier != 1.0 {
                         HStack(spacing: 4) {
                             Image(systemName: "speedometer")
                                 .font(.caption2)
-                            Text("At \(String(format: "%.1f", speedMultiplier))x: \(routeSimulator.estimatedTime)")
+                            Text("\(String(format: "%.1f", speedMultiplier))x: \(routeSimulator.estimatedTime)")
                                 .font(.caption)
                                 .foregroundColor(.accentColor)
                         }
                     }
                 }
-                
+
                 Spacer()
-                
+
                 if isSelected {
                     Image(systemName: "checkmark.circle.fill")
                         .foregroundColor(.accentColor)
@@ -338,11 +437,10 @@ struct RouteSimSheet: View {
         .foregroundColor(.primary)
         .padding(.horizontal)
     }
-    
+
     // MARK: - Simulation Status Card
     private var simulationStatusCard: some View {
         VStack(spacing: 16) {
-            // Progress
             VStack(spacing: 8) {
                 HStack {
                     Image(systemName: selectedMode.icon)
@@ -355,16 +453,16 @@ struct RouteSimSheet: View {
                         .fontWeight(.bold)
                         .foregroundColor(.accentColor)
                 }
-                
+
                 ProgressView(value: routeSimulator.progress)
                     .progressViewStyle(LinearProgressViewStyle(tint: .accentColor))
-                
+
                 HStack {
-                    Text("Point \(routeSimulator.currentPointIndex)/\(routeSimulator.totalPoints)")
+                    Text("\(String(localized: "Point")) \(routeSimulator.currentPointIndex)/\(routeSimulator.totalPoints)")
                         .font(.caption)
                         .foregroundColor(.secondary)
                     Spacer()
-                    Text("ETA: \(routeSimulator.estimatedTime)")
+                    Text("\(String(localized: "ETA:")) \(routeSimulator.estimatedTime)")
                         .font(.caption)
                         .foregroundColor(.secondary)
                 }
@@ -374,15 +472,14 @@ struct RouteSimSheet: View {
                 RoundedRectangle(cornerRadius: 16)
                     .fill(Color(UIColor.secondarySystemBackground))
             )
-            
-            // Controls
-            HStack(spacing: 20) {
+
+            HStack(spacing: 12) {
                 Button(action: {
                     routeSimulator.togglePause()
                 }) {
                     HStack {
                         Image(systemName: routeSimulator.isPaused ? "play.fill" : "pause.fill")
-                        Text(routeSimulator.isPaused ? "Resume" : "Pause")
+                        Text(routeSimulator.isPaused ? String(localized: "Resume") : String(localized: "Pause"))
                     }
                     .frame(maxWidth: .infinity)
                     .padding()
@@ -393,12 +490,12 @@ struct RouteSimSheet: View {
                     .foregroundColor(.white)
                     .font(.headline)
                 }
-                
+
                 Button(action: {
                     routeSimulator.stopSimulation()
                     routeReady = false
                     AlertKitAPI.present(
-                        title: "Route Stopped",
+                        title: String(localized: "Route Stopped"),
                         icon: .done,
                         style: .iOS17AppleMusic,
                         haptic: .success
@@ -418,8 +515,22 @@ struct RouteSimSheet: View {
                     .font(.headline)
                 }
             }
-            
-            // Current position info
+
+            Button(action: prepareSaveRoute) {
+                HStack {
+                    Image(systemName: "star.fill")
+                    Text("Save Current Route to Favorites")
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 12)
+                .background(
+                    RoundedRectangle(cornerRadius: 14)
+                        .fill(Color.indigo.opacity(0.15))
+                )
+                .foregroundColor(.indigo)
+                .font(.subheadline.weight(.semibold))
+            }
+
             if let pos = routeSimulator.currentPosition {
                 HStack {
                     Image(systemName: "location.fill")
@@ -432,7 +543,132 @@ struct RouteSimSheet: View {
         }
         .padding(.horizontal)
     }
-    
+
+    // MARK: - Save Route Sheet
+    private var saveRouteSheet: some View {
+        NavigationView {
+            Form {
+                Section(header: Text("Route Name")) {
+                    TextField("e.g. Home to Office", text: $saveRouteName)
+                }
+                Section(header: Text("Route Info")) {
+                    HStack {
+                        Text("Distance")
+                        Spacer()
+                        Text(formattedDistance(routeSimulator.currentRouteDistance))
+                            .foregroundColor(.secondary)
+                    }
+                    HStack {
+                        Text("Travel Mode")
+                        Spacer()
+                        Text(routeSimulator.travelMode.localizedName)
+                            .foregroundColor(.secondary)
+                    }
+                }
+                Section {
+                    Button(action: commitSaveRoute) {
+                        HStack {
+                            Image(systemName: "star.fill")
+                            Text("Save Route")
+                        }
+                        .foregroundColor(.indigo)
+                        .frame(maxWidth: .infinity, alignment: .center)
+                    }
+                }
+            }
+            .navigationTitle("Save Route")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarLeading) {
+                    Button("Cancel") { showSaveRouteSheet = false }
+                }
+            }
+        }
+    }
+
+    // MARK: - Saved Routes Picker Sheet
+    private var savedRoutesPickerSheet: some View {
+        NavigationView {
+            Group {
+                if savedRouteManager.routes.isEmpty {
+                    VStack(spacing: 14) {
+                        Image(systemName: "map")
+                            .font(.system(size: 46))
+                            .foregroundColor(.secondary.opacity(0.5))
+                        Text("No Saved Routes")
+                            .font(.headline)
+                            .foregroundColor(.secondary)
+                        Text("Calculate a route or import a GPX file, then tap Save.")
+                            .font(.caption)
+                            .foregroundColor(.secondary.opacity(0.8))
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal)
+                    }
+                } else {
+                    List {
+                        ForEach(savedRouteManager.routes) { saved in
+                            Button(action: {
+                                routeSimulator.loadSavedRoute(saved)
+                                selectedMode = saved.resolvedTravelMode
+                                speedMultiplier = min(max(saved.speedMultiplier, 0.1), 10.0)
+                                startText = saved.startName
+                                endText = saved.endName
+                                routeReady = true
+                                showSavedRoutesSheet = false
+                                showRouteOnMap()
+                                AlertKitAPI.present(
+                                    title: saved.name,
+                                    icon: .done,
+                                    style: .iOS17AppleMusic,
+                                    haptic: .success
+                                )
+                            }) {
+                                HStack(spacing: 12) {
+                                    Image(systemName: saved.resolvedTravelMode.icon)
+                                        .foregroundColor(.indigo)
+                                        .frame(width: 34, height: 34)
+                                        .background(Color.indigo.opacity(0.12))
+                                        .clipShape(Circle())
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        HStack(spacing: 6) {
+                                            Text(saved.name)
+                                                .font(.subheadline.weight(.semibold))
+                                                .foregroundColor(.primary)
+                                            Text(saved.sourceType.localizedBadge)
+                                                .font(.system(size: 10, weight: .bold))
+                                                .padding(.horizontal, 6)
+                                                .padding(.vertical, 2)
+                                                .background(Color.indigo.opacity(0.15))
+                                                .foregroundColor(.indigo)
+                                                .cornerRadius(4)
+                                        }
+                                        Text("\(saved.distanceText) · \(saved.coordinates.count) \(String(localized: "pts"))")
+                                            .font(.caption)
+                                            .foregroundColor(.secondary)
+                                    }
+                                    Spacer()
+                                    Image(systemName: "arrow.down.circle.fill")
+                                        .foregroundColor(.indigo)
+                                }
+                            }
+                        }
+                        .onDelete { offsets in
+                            savedRouteManager.delete(at: offsets)
+                        }
+                    }
+                    .listStyle(.insetGrouped)
+                }
+            }
+            .navigationTitle("Saved Routes")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarLeading) {
+                    Button("Close") { showSavedRoutesSheet = false }
+                }
+            }
+        }
+    }
+
     // MARK: - Location Card
     @ViewBuilder
     private func locationCard(
@@ -459,7 +695,7 @@ struct RouteSimSheet: View {
                 }
             }
             .padding(.horizontal)
-            
+
             HStack {
                 TextField("Search address...", text: text, onCommit: {
                     searchLocation(query: text.wrappedValue, field: field)
@@ -468,12 +704,12 @@ struct RouteSimSheet: View {
                 .onTapGesture {
                     activeField = field
                 }
-                
+
                 if isSearching {
                     ProgressView()
                         .scaleEffect(0.7)
                 }
-                
+
                 Button(action: {
                     searchLocation(query: text.wrappedValue, field: field)
                 }) {
@@ -482,7 +718,7 @@ struct RouteSimSheet: View {
                 }
             }
             .padding(.horizontal)
-            
+
             if selectedCoord != nil {
                 HStack {
                     Image(systemName: "mappin")
@@ -494,8 +730,7 @@ struct RouteSimSheet: View {
                 }
                 .padding(.horizontal)
             }
-            
-            // Search Results
+
             if activeField == field && !results.isEmpty {
                 VStack(spacing: 0) {
                     ForEach(results.prefix(5), id: \.self) { item in
@@ -506,7 +741,7 @@ struct RouteSimSheet: View {
                                 Image(systemName: "mappin.circle.fill")
                                     .foregroundColor(iconColor)
                                 VStack(alignment: .leading, spacing: 1) {
-                                    Text(item.name ?? "Unknown")
+                                    Text(item.name ?? String(localized: "Unknown"))
                                         .font(.subheadline)
                                         .foregroundColor(.primary)
                                     if let addr = item.placemark.title {
@@ -536,32 +771,37 @@ struct RouteSimSheet: View {
         .cornerRadius(16)
         .padding(.horizontal)
     }
-    
+
     // MARK: - Computed
     private var formattedSpeed: String {
-        let baseSpeed = selectedMode.speed * speedMultiplier
-        let kmh = baseSpeed * 3.6
-        return "\(Int(kmh)) km/h"
+        selectedMode.formattedSpeed(multiplier: speedMultiplier)
     }
-    
+
+    private func formattedDistance(_ meters: Double) -> String {
+        if meters >= 1000 {
+            return String(format: "%.1f km", meters / 1000.0)
+        }
+        return String(format: "%.0f m", meters)
+    }
+
     // MARK: - Actions
     private func searchLocation(query: String, field: ActiveField) {
         guard !query.trimmingCharacters(in: .whitespaces).isEmpty else { return }
-        
+
         activeField = field
-        
+
         if field == .start { isSearchingStart = true }
         else { isSearchingEnd = true }
-        
+
         let request = MKLocalSearch.Request()
         request.naturalLanguageQuery = query
-        
+
         let search = MKLocalSearch(request: request)
-        search.start { response, error in
+        search.start { response, _ in
             DispatchQueue.main.async {
                 if field == .start { isSearchingStart = false }
                 else { isSearchingEnd = false }
-                
+
                 if let items = response?.mapItems {
                     if field == .start { startResults = items }
                     else { endResults = items }
@@ -569,51 +809,113 @@ struct RouteSimSheet: View {
             }
         }
     }
-    
+
     private func selectLocation(_ item: MKMapItem, field: ActiveField) {
         let coord = item.placemark.coordinate
-        
+
         if field == .start {
             startCoord = coord
-            startText = item.name ?? "Selected"
+            startText = item.name ?? String(localized: "Selected")
             startResults = []
         } else {
             endCoord = coord
-            endText = item.name ?? "Selected"
+            endText = item.name ?? String(localized: "Selected")
             endResults = []
         }
-        
+
         activeField = .none
         routeReady = false
     }
-    
+
     private func calculateRoute() {
         guard let start = startCoord, let end = endCoord else { return }
-        
-        routeSimulator.calculateRoutes(from: start, to: end, mode: selectedMode, speedMult: speedMultiplier) { success, error in
+        let defaultName = "\(startText) → \(endText)"
+
+        routeSimulator.calculateRoutes(
+            from: start,
+            to: end,
+            mode: selectedMode,
+            speedMult: speedMultiplier,
+            routeName: defaultName
+        ) { success, error in
             if success {
                 routeReady = true
                 showRouteOnMap()
             } else {
-                UIApplication.shared.alert(body: error ?? "Failed to calculate route")
+                UIApplication.shared.alert(body: error ?? String(localized: "Failed to calculate route"))
             }
         }
     }
-    
+
+    private func applyPendingGPX(crs: CoordinateSystem) {
+        guard pendingGPXCoords.count >= 2 else { return }
+        routeSimulator.loadGPXRoute(
+            coords: pendingGPXCoords,
+            sourceCRS: crs,
+            name: pendingGPXName,
+            mode: selectedMode,
+            speedMult: speedMultiplier
+        )
+        startCoord = routeSimulator.routePolyline?.coordinate
+        endCoord = pendingGPXCoords.last
+        startText = pendingGPXName
+        endText = "\(pendingGPXCoords.count) \(String(localized: "pts"))"
+        routeReady = true
+        showRouteOnMap()
+
+        AlertKitAPI.present(
+            title: String(localized: "GPX Loaded!"),
+            icon: .done,
+            style: .iOS17AppleMusic,
+            haptic: .success
+        )
+        pendingGPXCoords = []
+    }
+
+    private func prepareSaveRoute() {
+        if !routeSimulator.currentRouteName.isEmpty {
+            saveRouteName = routeSimulator.currentRouteName
+        } else if !startText.isEmpty && !endText.isEmpty {
+            saveRouteName = "\(startText) → \(endText)"
+        } else {
+            saveRouteName = String(localized: "Saved Route")
+        }
+        showSaveRouteSheet = true
+    }
+
+    private func commitSaveRoute() {
+        let startLabel = startText.isEmpty ? String(localized: "Start") : startText
+        let endLabel = endText.isEmpty ? String(localized: "Destination") : endText
+        guard let saved = routeSimulator.makeSavedRoute(
+            name: saveRouteName,
+            startName: startLabel,
+            endName: endLabel
+        ) else {
+            return
+        }
+        savedRouteManager.add(saved)
+        showSaveRouteSheet = false
+        AlertKitAPI.present(
+            title: String(localized: "Route Saved!"),
+            icon: .done,
+            style: .iOS17AppleMusic,
+            haptic: .success
+        )
+    }
+
     private func showRouteOnMap() {
-        // Show all routes on map, zoom to fit
         if let selectedPolyline = routeSimulator.routePolyline {
             let rect = selectedPolyline.boundingMapRect
-            let region = MKCoordinateRegion(rect.insetBy(dx: -rect.size.width * 0.2, dy: -rect.size.height * 0.2))
-            mapRegion = region
+            let padded = rect.insetBy(dx: -max(rect.size.width * 0.2, 2000), dy: -max(rect.size.height * 0.2, 2000))
+            mapRegion = MKCoordinateRegion(padded)
         }
     }
-    
+
     private func startRoute() {
         routeSimulator.startSimulation(altitude: 0.0)
-        
+
         AlertKitAPI.present(
-            title: "Route Started!",
+            title: String(localized: "Route Started!"),
             icon: .done,
             style: .iOS17AppleMusic,
             haptic: .success

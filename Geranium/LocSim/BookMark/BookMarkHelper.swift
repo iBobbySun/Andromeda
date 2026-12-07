@@ -29,6 +29,16 @@ func BookMarkRetrieve() -> [[String: Any]] {
     }
 }
 
+func BookMarkUpdate(at index: Int, lat: Double, long: Double, name: String) -> Bool {
+    var bookmarks = BookMarkRetrieve()
+    guard index >= 0 && index < bookmarks.count else { return false }
+    bookmarks[index] = ["name": name, "lat": lat, "long": long]
+    let sharedUserDefaults = UserDefaults(suiteName: sharedUserDefaultsSuiteName)
+    sharedUserDefaults?.set(bookmarks, forKey: "bookmarks")
+    successVibrate()
+    return true
+}
+
 func isThereAnyMika() -> Bool {
     let plistPath = "/var/mobile/Library/Preferences/com.mika.LocationSimulation.plist"
     guard FileManager.default.fileExists(atPath: plistPath) else {

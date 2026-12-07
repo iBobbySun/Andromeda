@@ -8,7 +8,7 @@
 [![iOS](https://img.shields.io/badge/iOS-15.0%2B-indigo.svg?style=for-the-badge&logo=apple)](https://github.com/Sonerbt/Andromeda)
 [![TrollStore](https://img.shields.io/badge/Requires-TrollStore-purple.svg?style=for-the-badge)](https://github.com/opa334/TrollStore)
 [![License](https://img.shields.io/badge/License-GPL--3.0-blue.svg?style=for-the-badge)](LICENSE)
-[![Version](https://img.shields.io/badge/Version-2.5.2-green.svg?style=for-the-badge)](https://github.com/Sonerbt/Andromeda/releases)
+[![Version](https://img.shields.io/badge/Version-2.6.0-green.svg?style=for-the-badge)](https://github.com/iBobbySun/Andromeda/releases)
 
 **Andromeda** is a powerful, modern iOS utility app featuring location simulation, system cleaning, daemon management, and much more — all wrapped in a stunning glassmorphism UI.
 
@@ -36,6 +36,17 @@
 - **Daemons Manager** — Enable / Disable system daemons safely
 - **Supervise** — Device oversight and supervision tools
 - **ByeTime** — Disable Screen Time restrictions (iCloud supported)
+
+---
+
+## 🆕 What's New in v2.6.0
+
+For full details, see [CHANGELOG.md](CHANGELOG.md).
+
+- **🌐 China Coordinate Offset Fix & Overseas Compatibility**: Unified internal storage, favorites, app profiles, route points, and `CLSimulationManager` output on standard **WGS-84**; eliminated double GCJ-02 shift bugs; upgraded boundary detection (Mainland China + Hainan polygon excluding HK/Macau/Taiwan/overseas with zero shift abroad); added iterative GCJ-02 ↔ WGS-84 (< 0.01m), BD-09 conversion, quick coordinate paste, Share Extension sync, and a configurable correction toggle (`Auto / Off / Always`) in Settings.
+- **🛣️ Route Favorites & Fine-Grained Speed Control**: Save Apple Maps and full-track GPX routes (with WGS-84 / GCJ-02 / BD-09 source CRS selection) to Favorites for one-tap offline replay; refined navigation speed slider to `0.1x` increments (**5 km/h** steps in driving mode, 5–500 km/h).
+- **⭐ Enhanced Favorites Management**: Search places directly via `MKLocalSearch` when adding favorites; swipe left on saved locations or routes to **Edit** or **Delete** (including editing coordinates/CRS, travel mode, default speed, and recalculating/replacing route paths with Apple Maps).
+- **🇨🇳 Simplified Chinese Localization**: Added 215+ `zh-Hans` translations across LocSim, Navigation, Favorites, Settings, Quick Menu, and Joystick views, plus fixed the in-app language picker reset bug (`System Default` supported).
 
 ---
 
@@ -84,7 +95,7 @@
 
 ### Steps
 
-1. Download the latest `Andromeda_v2.5.2.tipa` from the [**Releases**](https://github.com/Sonerbt/Andromeda/releases) page.
+1. Download the latest `Andromeda_v2.6.0.tipa` from the [**Releases**](https://github.com/iBobbySun/Andromeda/releases) page.
 2. Open **TrollStore** on your iPhone.
 3. Tap **+** and select the downloaded file.
 4. Tap **Install**.

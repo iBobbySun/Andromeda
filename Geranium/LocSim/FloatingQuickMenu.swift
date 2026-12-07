@@ -17,6 +17,19 @@ enum QuickMenuAction: String, CaseIterable {
     case timer = "Timer"
     case stop = "Stop"
     
+    var localizedTitle: String {
+        switch self {
+        case .search: return String(localized: "Search")
+        case .favorites: return String(localized: "Favorites")
+        case .appProfiles: return String(localized: "Apps")
+        case .joystick: return String(localized: "Joystick")
+        case .route: return String(localized: "Route")
+        case .altitude: return String(localized: "Altitude")
+        case .timer: return String(localized: "Timer")
+        case .stop: return String(localized: "Stop")
+        }
+    }
+
     var icon: String {
         switch self {
         case .search: return "magnifyingglass"
@@ -62,7 +75,7 @@ struct FloatingQuickMenu: View {
                         onAction(action)
                     }) {
                         HStack(spacing: 6) {
-                            Text(action.rawValue)
+                            Text(action.localizedTitle)
                                 .font(.system(size: 10, weight: .semibold))
                                 .foregroundColor(.white.opacity(0.9))
                                 .lineLimit(1)

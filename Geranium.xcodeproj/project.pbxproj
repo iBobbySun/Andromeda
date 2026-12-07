@@ -59,6 +59,8 @@
 		BB110004000000040000AA04 /* GPXParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB110004000000040000BB04 /* GPXParser.swift */; };
 		BB110005000000050000AA05 /* AppProfilesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB110005000000050000BB05 /* AppProfilesView.swift */; };
 		BB110007000000070000AA07 /* FloatingQuickMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB110007000000070000BB07 /* FloatingQuickMenu.swift */; };
+		BB110008000000080000AA08 /* SavedRoute.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB110008000000080000BB08 /* SavedRoute.swift */; };
+		BB110009000000090000AA09 /* CoordTransform.swift in Sources */ = {isa = PBXBuildFile; fileRef = F82C58032E37786D00F76DFA /* CoordTransform.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -181,6 +183,7 @@
 		BB110004000000040000BB04 /* GPXParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Geranium/LocSim/GPXParser.swift"; sourceTree = SOURCE_ROOT; };
 		BB110005000000050000BB05 /* AppProfilesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Geranium/LocSim/AppProfilesView.swift"; sourceTree = SOURCE_ROOT; };
 		BB110007000000070000BB07 /* FloatingQuickMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Geranium/LocSim/FloatingQuickMenu.swift"; sourceTree = SOURCE_ROOT; };
+		BB110008000000080000BB08 /* SavedRoute.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SavedRoute.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -270,6 +273,7 @@
 				7989FD022B347EEA00FBAB8D /* LocSimView.swift */,
 				F82C58052E37790000F76DFA /* RouteSimulator.swift */,
 				F82C58072E37790100F76DFA /* RouteSimView.swift */,
+				BB110008000000080000BB08 /* SavedRoute.swift */,
 			);
 			path = LocSim;
 			sourceTree = "<group>";
@@ -593,6 +597,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				796072E52B4F4FAE00737B5D /* ActionViewController.swift in Sources */,
+				BB110009000000090000AA09 /* CoordTransform.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -637,6 +642,7 @@
 				BB110004000000040000AA04 /* GPXParser.swift in Sources */,
 				BB110005000000050000AA05 /* AppProfilesView.swift in Sources */,
 				BB110007000000070000AA07 /* FloatingQuickMenu.swift in Sources */,
+				BB110008000000080000AA08 /* SavedRoute.swift in Sources */,
 
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -894,7 +900,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.5.2;
+				MARKETING_VERSION = 2.6.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.son3ra1n.andromeda;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -934,7 +940,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.5.2;
+				MARKETING_VERSION = 2.6.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.son3ra1n.andromeda;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;

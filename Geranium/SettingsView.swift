@@ -13,24 +13,22 @@ struct SettingsView: View {
     @State var DebugStuff: Bool = false
     @State var MinimCal: String = ""
     @State var LocSimTries: String = ""
+    @State var chinaCorrectionMode: ChinaCorrectionMode = ChinaCorrectionMode.current
     @State var localisation: String = {
-        if langaugee != "" {
-            return langaugee
+        if let languages = UserDefaults.standard.array(forKey: "AppleLanguages") as? [String],
+           let firstLanguage = languages.first,
+           !firstLanguage.isEmpty {
+            return firstLanguage
         }
-        else if let languages = UserDefaults.standard.array(forKey: "AppleLanguages") as? [String],
-           let firstLanguage = languages.first {
-                return "\(Locale.current.languageCode ?? "en-GB")"
-        } else {
-            return "en-GB"
-        }
+        return "system"
     }()
     @StateObject private var appSettings = AppSettings()
-    
+
     // Custom language
-    @State var appCodeLanguage = langaugee
     let languageMapping: [String: String] = [
-                "zh-Hans": "Chinese (Simplified)",
-                "zh-Hant": "Chinese (Traditional)",
+                "system": String(localized: "System Default"),
+                "zh-Hans": "简体中文 (Simplified Chinese)",
+                "zh-Hant": "繁體中文 (Traditional Chinese)",
                 "Base": "English",
                 "en-GB": "English (GB)",
                 "es": "Spanish",
@@ -46,17 +44,20 @@ struct SettingsView: View {
                 "vi": "Vietnamese",
     ]
     var sortedLocalisalist: [String] {
-        languageMapping.keys.sorted()
+        let others = languageMapping.keys.filter { $0 != "system" && $0 != "zh-Hans" && $0 != "Base" }.sorted()
+        return ["system", "zh-Hans", "Base"] + others
     }
-    
+
     // Open Tab
-    let defaultTabList: [Int: String] = [
-                1: "Home",
-                2: "Daemons",
-                3: "LocSim",
-                4: "Cleaner",
-                5: "Superviser",
-    ]
+    var defaultTabList: [Int: String] {
+        [
+            1: String(localized: "Home"),
+            2: String(localized: "Daemons"),
+            3: String(localized: "LocSim"),
+            4: String(localized: "Cleaner"),
+            5: String(localized: "Supervise"),
+        ]
+    }
     
     
     var body: some View {
@@ -81,23 +82,27 @@ struct SettingsView: View {
                     }
                     .pickerStyle(.menu)
                     .onChange(of: localisation) { newValue in
-                        if localisation.contains("en-GB") || localisation.contains("zh") || localisation.contains("es-419"){
-                            let parts = localisation.components(separatedBy: "-")
-                            if let appCodeLanguage = parts.last {
-                                appSettings.languageCode = appCodeLanguage
-                                UserDefaults.standard.set(["\(localisation)"], forKey: "AppleLanguages")
-                            }
-                        }
-                        else {
+                        if newValue == "system" {
                             appSettings.languageCode = ""
-                            UserDefaults.standard.set(["\(newValue)"], forKey: "AppleLanguages")
+                            UserDefaults.standard.removeObject(forKey: "AppleLanguages")
+                        } else if newValue.contains("en-GB") || newValue.contains("zh") || newValue.contains("es-419") {
+                            let parts = newValue.components(separatedBy: "-")
+                            if let code = parts.last {
+                                appSettings.languageCode = code
+                            }
+                            UserDefaults.standard.set([newValue], forKey: "AppleLanguages")
+                        } else {
+                            appSettings.languageCode = ""
+                            UserDefaults.standard.set([newValue], forKey: "AppleLanguages")
                         }
-                        UIApplication.shared.confirmAlert(title: "Restart Required", body: "The app needs to restart to apply language changes.", onOK: {
-                            exitGracefully()
-                        }, noCancel: true)
-                    }
-                    .onAppear {
-                        appSettings.languageCode = ""
+                        UIApplication.shared.confirmAlert(
+                            title: String(localized: "Restart Required"),
+                            body: String(localized: "The app needs to restart to apply language changes."),
+                            onOK: {
+                                exitGracefully()
+                            },
+                            noCancel: true
+                        )
                     }
                 }
                 
@@ -165,7 +170,21 @@ struct SettingsView: View {
                 }
                 
                 // MARK: - LocSim Settings
-                Section(header: Label("LocSim", systemImage: "location.fill.viewfinder"), footer: Text("Configure location simulation settings.")) {
+                Section(
+                    header: Label("LocSim", systemImage: "location.fill.viewfinder"),
+                    footer: Text("Auto converts GCJ-02 to WGS-84 only inside Mainland China while keeping Hong Kong, Macau, Taiwan and overseas locations in pure WGS-84.")
+                ) {
+                    Picker("China GCJ-02 Correction", selection: $chinaCorrectionMode) {
+                        ForEach(ChinaCorrectionMode.allCases) { mode in
+                            Text(mode.localizedTitle).tag(mode)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    .onChange(of: chinaCorrectionMode) { newMode in
+                        ChinaCorrectionMode.current = newMode
+                        AlertKitAPI.present(title: String(localized: "Saved!"), icon: .done, style: .iOS17AppleMusic, haptic: .success)
+                    }
+
                     Toggle(isOn: $appSettings.locSimMultipleAttempts) {
                         Text("Try stopping LocSim multiple times")
                     }

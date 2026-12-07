@@ -15,19 +15,22 @@ struct CustomMapView: UIViewRepresentable {
     var allRoutePolylines: [MKPolyline]
     var selectedRouteIndex: Int
     var movingPosition: CLLocationCoordinate2D?
-    
+    var polylineVersion: Int = 0
+
     init(tappedCoordinate: Binding<EquatableCoordinate?>,
          moveToRegion: Binding<MKCoordinateRegion?>,
          routePolyline: MKPolyline? = nil,
          allRoutePolylines: [MKPolyline] = [],
          selectedRouteIndex: Int = 0,
-         movingPosition: CLLocationCoordinate2D? = nil) {
+         movingPosition: CLLocationCoordinate2D? = nil,
+         polylineVersion: Int = 0) {
         self._tappedCoordinate = tappedCoordinate
         self._moveToRegion = moveToRegion
         self.routePolyline = routePolyline
         self.allRoutePolylines = allRoutePolylines
         self.selectedRouteIndex = selectedRouteIndex
         self.movingPosition = movingPosition
+        self.polylineVersion = polylineVersion
     }
 
     func makeUIView(context: Context) -> MKMapView {
@@ -53,42 +56,43 @@ struct CustomMapView: UIViewRepresentable {
         
         // Update route polylines
         let existingOverlays = uiView.overlays
-        
+        let versionChanged = context.coordinator.lastPolylineVersion != polylineVersion
+
         if !allRoutePolylines.isEmpty {
-            // Multiple routes available - show all
             let currentOverlayCount = existingOverlays.filter { $0 is MKPolyline }.count
-            
-            if currentOverlayCount != allRoutePolylines.count || context.coordinator.selectedIndex != selectedRouteIndex {
-                // Remove old polylines
+
+            if versionChanged || currentOverlayCount != allRoutePolylines.count || context.coordinator.selectedIndex != selectedRouteIndex {
                 uiView.removeOverlays(existingOverlays.filter { $0 is MKPolyline })
-                
-                // Add non-selected routes first (they render below)
+
                 for (idx, polyline) in allRoutePolylines.enumerated() {
                     if idx != selectedRouteIndex {
                         uiView.addOverlay(polyline, level: .aboveRoads)
                     }
                 }
-                
-                // Add selected route last (renders on top)
+
                 if selectedRouteIndex < allRoutePolylines.count {
                     uiView.addOverlay(allRoutePolylines[selectedRouteIndex], level: .aboveRoads)
                 }
-                
+
                 context.coordinator.currentPolylines = allRoutePolylines
                 context.coordinator.selectedIndex = selectedRouteIndex
+                context.coordinator.lastPolylineVersion = polylineVersion
             }
         } else if let polyline = routePolyline {
-            // Single route
             let hasExisting = existingOverlays.contains(where: { $0 is MKPolyline })
-            if !hasExisting {
+            if versionChanged || !hasExisting {
+                uiView.removeOverlays(existingOverlays.filter { $0 is MKPolyline })
                 uiView.addOverlay(polyline, level: .aboveRoads)
                 context.coordinator.currentPolylines = [polyline]
                 context.coordinator.selectedIndex = 0
+                context.coordinator.lastPolylineVersion = polylineVersion
             }
         } else {
-            // No routes - clear
-            uiView.removeOverlays(existingOverlays.filter { $0 is MKPolyline })
+            if !existingOverlays.isEmpty || versionChanged {
+                uiView.removeOverlays(existingOverlays.filter { $0 is MKPolyline })
+            }
             context.coordinator.currentPolylines = []
+            context.coordinator.lastPolylineVersion = polylineVersion
         }
         
         // Update moving position annotation
@@ -120,6 +124,7 @@ struct CustomMapView: UIViewRepresentable {
         var parent: CustomMapView
         var currentPolylines: [MKPolyline] = []
         var selectedIndex: Int = 0
+        var lastPolylineVersion: Int = -1
         var movingAnnotation: MovingAnnotation? = nil
 
         init(_ parent: CustomMapView) {
