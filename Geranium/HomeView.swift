@@ -48,7 +48,7 @@ struct HomeView: View {
                         // MARK: - Feature Stats Card
                         HStack(spacing: 15) {
                             statItem(title: "Status", value: "Verified", icon: "checkmark.shield.fill", color: .green)
-                            statItem(title: "Version", value: "\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?")-Pro", icon: "cpu", color: .indigo)
+                            statItem(title: "Version", value: LocalizedStringKey("\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?")-Pro"), icon: "cpu", color: .indigo)
                         }
                         .padding(.horizontal)
                         
@@ -103,7 +103,7 @@ struct HomeView: View {
         }
     }
     
-    private func statItem(title: String, value: String, icon: String, color: Color) -> some View {
+    private func statItem(title: LocalizedStringKey, value: LocalizedStringKey, icon: String, color: Color) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Image(systemName: icon)
@@ -119,7 +119,7 @@ struct HomeView: View {
         .glassCard()
     }
     
-    private func creditRow(name: String, role: String, image: String) -> some View {
+    private func creditRow(name: String, role: LocalizedStringKey, image: String) -> some View {
         HStack(spacing: 15) {
             AsyncImageView(url: URL(string: image)!)
                 .frame(width: 40, height: 40)

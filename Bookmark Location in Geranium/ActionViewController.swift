@@ -1,5 +1,6 @@
 import UIKit
 import SwiftUI
+import CoreLocation
 import MobileCoreServices
 import UniformTypeIdentifiers
 
@@ -38,7 +39,10 @@ class ActionViewController: UIViewController {
                                let longitudeDouble = Double(longitude) {
                                 DispatchQueue.main.async {
                                     let bookmarkName = self.textField.text
-                                    print(self.BookMarkSave(lat: latitudeDouble, long: longitudeDouble, name: bookmarkName ?? ""))
+                                    let wgsCoord = CoordTransform.mapToWgs84(
+                                        CLLocationCoordinate2D(latitude: latitudeDouble, longitude: longitudeDouble)
+                                    )
+                                    print(self.BookMarkSave(lat: wgsCoord.latitude, long: wgsCoord.longitude, name: bookmarkName ?? ""))
                                     self.done()
                                 }
                             }

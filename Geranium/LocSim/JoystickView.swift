@@ -26,10 +26,10 @@ struct JoystickView: View {
         
         var label: String {
             switch self {
-            case .walk: return "Walk"
-            case .run: return "Run"
-            case .bike: return "Bike"
-            case .car: return "Car"
+            case .walk: return String(localized: "Walk")
+            case .run: return String(localized: "Run")
+            case .bike: return String(localized: "Bike")
+            case .car: return String(localized: "Car")
             }
         }
         
