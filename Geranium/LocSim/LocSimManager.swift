@@ -11,6 +11,7 @@ import CoreLocation
 
 class LocSimManager {
     static let simManager = CLSimulationManager()
+    static private(set) var isSimulating: Bool = false
     
     /// Updates timezone
     static func post_required_timezone_update(){
@@ -25,6 +26,7 @@ class LocSimManager {
         simManager.appendSimulatedLocation(location)
         simManager.flush()
         simManager.startLocationSimulation()
+        isSimulating = true
         post_required_timezone_update();
     }
     
@@ -33,6 +35,7 @@ class LocSimManager {
         simManager.stopLocationSimulation()
         simManager.clearSimulatedLocations()
         simManager.flush()
+        isSimulating = false
         post_required_timezone_update();
     }
 }

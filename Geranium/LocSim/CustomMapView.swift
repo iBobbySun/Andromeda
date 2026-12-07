@@ -16,6 +16,7 @@ struct CustomMapView: UIViewRepresentable {
     var selectedRouteIndex: Int
     var movingPosition: CLLocationCoordinate2D?
     var polylineVersion: Int = 0
+    var onUserLocationUpdate: ((CLLocationCoordinate2D) -> Void)? = nil
 
     init(tappedCoordinate: Binding<EquatableCoordinate?>,
          moveToRegion: Binding<MKCoordinateRegion?>,
@@ -23,7 +24,8 @@ struct CustomMapView: UIViewRepresentable {
          allRoutePolylines: [MKPolyline] = [],
          selectedRouteIndex: Int = 0,
          movingPosition: CLLocationCoordinate2D? = nil,
-         polylineVersion: Int = 0) {
+         polylineVersion: Int = 0,
+         onUserLocationUpdate: ((CLLocationCoordinate2D) -> Void)? = nil) {
         self._tappedCoordinate = tappedCoordinate
         self._moveToRegion = moveToRegion
         self.routePolyline = routePolyline
@@ -31,6 +33,7 @@ struct CustomMapView: UIViewRepresentable {
         self.selectedRouteIndex = selectedRouteIndex
         self.movingPosition = movingPosition
         self.polylineVersion = polylineVersion
+        self.onUserLocationUpdate = onUserLocationUpdate
     }
 
     func makeUIView(context: Context) -> MKMapView {
@@ -136,6 +139,14 @@ struct CustomMapView: UIViewRepresentable {
             let touchPoint = gesture.location(in: mapView)
             let coordinate = mapView.convert(touchPoint, toCoordinateFrom: mapView)
             parent.tappedCoordinate = EquatableCoordinate(coordinate: coordinate)
+        }
+
+        func mapView(_ mapView: MKMapView, didUpdate userLocation: MKUserLocation) {
+            guard let location = userLocation.location else { return }
+            let coord = location.coordinate
+            guard CLLocationCoordinate2DIsValid(coord),
+                  (coord.latitude != 0 || coord.longitude != 0) else { return }
+            parent.onUserLocationUpdate?(coord)
         }
         
         // MARK: - Route colors

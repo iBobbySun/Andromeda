@@ -26,6 +26,11 @@ struct LocSimView: View {
     @State private var searchResults: [MKMapItem] = []
     @State private var isSearching: Bool = false
     @State private var mapRegion: MKCoordinateRegion? = nil
+    @State private var lastRealMapCoordinate: CLLocationCoordinate2D? = nil
+
+    private var hasUnstartedPlannedRoute: Bool {
+        !routeSimulator.isSimulating && (routeSimulator.hasLoadedRoute || routeSimulator.routePolyline != nil || !routeSimulator.allRoutePolylines.isEmpty)
+    }
 
     // Joystick
     @State private var joystickActive: Bool = false
@@ -58,10 +63,15 @@ struct LocSimView: View {
                 allRoutePolylines: routeSimulator.allRoutePolylines,
                 selectedRouteIndex: routeSimulator.selectedRouteIndex,
                 movingPosition: routeSimulator.currentPosition,
-                polylineVersion: routeSimulator.polylineVersion
+                polylineVersion: routeSimulator.polylineVersion,
+                onUserLocationUpdate: { mapCoord in
+                    if !LocSimManager.isSimulating {
+                        lastRealMapCoordinate = mapCoord
+                    }
+                }
             )
             .onAppear {
-                CLLocationManager().requestAlwaysAuthorization()
+                locationManager.requestAlwaysAuthorization()
             }
             .onChange(of: tappedCoordinate) { newCoord in
                 guard let coord = newCoord else { return }
@@ -199,31 +209,69 @@ struct LocSimView: View {
                 .transition(.opacity.combined(with: .scale(scale: 0.8)))
             }
 
-            // MARK: - Timer Countdown
-            if timerActive {
-                VStack {
-                    Spacer()
-                    HStack {
-                        HStack(spacing: 8) {
-                            Image(systemName: "timer")
-                                .foregroundColor(.orange)
-                            Text(timerString())
-                                .font(.system(size: 14, weight: .bold, design: .monospaced))
-                            Button(action: { cancelTimer() }) {
-                                Image(systemName: "xmark.circle.fill")
-                                    .foregroundColor(.red.opacity(0.8))
+            // MARK: - Bottom Map Controls (Clear Route, Timer, Real GPS)
+            VStack {
+                Spacer()
+                HStack(alignment: .bottom) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        if hasUnstartedPlannedRoute {
+                            Button(action: clearPlannedRoute) {
+                                HStack(spacing: 6) {
+                                    Image(systemName: "xmark.circle.fill")
+                                    Text("Clear Route")
+                                        .font(.system(size: 13, weight: .semibold))
+                                }
+                                .foregroundColor(.red)
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 9)
+                                .background(.ultraThinMaterial)
+                                .clipShape(Capsule())
+                                .overlay(
+                                    Capsule()
+                                        .stroke(Color.red.opacity(0.35), lineWidth: 1)
+                                )
+                                .shadow(color: .black.opacity(0.15), radius: 8, x: 0, y: 3)
                             }
                         }
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 8)
-                        .background(.ultraThinMaterial)
-                        .cornerRadius(20)
-                        .shadow(color: .black.opacity(0.15), radius: 8)
-                        Spacer()
+
+                        if timerActive {
+                            HStack(spacing: 8) {
+                                Image(systemName: "timer")
+                                    .foregroundColor(.orange)
+                                Text(timerString())
+                                    .font(.system(size: 14, weight: .bold, design: .monospaced))
+                                Button(action: { cancelTimer() }) {
+                                    Image(systemName: "xmark.circle.fill")
+                                        .foregroundColor(.red.opacity(0.8))
+                                }
+                            }
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 8)
+                            .background(.ultraThinMaterial)
+                            .cornerRadius(20)
+                            .shadow(color: .black.opacity(0.15), radius: 8)
+                        }
                     }
-                    .padding(.leading, 16)
-                    .padding(.bottom, 20)
+
+                    Spacer()
+
+                    Button(action: centerMapOnRealLocation) {
+                        Image(systemName: "location.fill")
+                            .font(.system(size: 18, weight: .semibold))
+                            .foregroundColor(.blue)
+                            .frame(width: 44, height: 44)
+                            .background(.ultraThinMaterial)
+                            .clipShape(Circle())
+                            .overlay(
+                                Circle()
+                                    .stroke(Color.white.opacity(0.25), lineWidth: 1)
+                            )
+                            .shadow(color: .black.opacity(0.18), radius: 8, x: 0, y: 3)
+                    }
+                    .accessibilityLabel(Text("My Location"))
                 }
+                .padding(.horizontal, 16)
+                .padding(.bottom, 24)
             }
         }
         .sheet(isPresented: $bookmarkSheetToggle) {
@@ -468,6 +516,43 @@ struct LocSimView: View {
             style: .iOS17AppleMusic,
             haptic: .success
         )
+    }
+
+    private func clearPlannedRoute() {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        routeSimulator.clearRoute()
+        AlertKitAPI.present(
+            title: String(localized: "Route Cleared"),
+            icon: .done,
+            style: .iOS17AppleMusic,
+            haptic: .success
+        )
+    }
+
+    private func centerMapOnRealLocation() {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        let span = MKCoordinateSpan(latitudeDelta: 0.01, longitudeDelta: 0.01)
+
+        if !LocSimManager.isSimulating {
+            if let coord = lastRealMapCoordinate {
+                mapRegion = MKCoordinateRegion(center: coord, span: span)
+            } else if let wgs = locationManager.location?.coordinate,
+                      CLLocationCoordinate2DIsValid(wgs),
+                      (wgs.latitude != 0 || wgs.longitude != 0) {
+                let mapCoord = CoordTransform.wgs84ToMap(wgs)
+                lastRealMapCoordinate = mapCoord
+                mapRegion = MKCoordinateRegion(center: mapCoord, span: span)
+            } else {
+                locationManager.requestWhenInUseAuthorization()
+                UIApplication.shared.alert(body: String(localized: "Unable to get current GPS location. Please check Location Services permission."))
+            }
+        } else {
+            if let coord = lastRealMapCoordinate {
+                mapRegion = MKCoordinateRegion(center: coord, span: span)
+            } else {
+                UIApplication.shared.alert(body: String(localized: "Cannot read real GPS while simulation is active. Stop simulation first to refresh real GPS."))
+            }
+        }
     }
 
     // MARK: - Modern UI Helpers

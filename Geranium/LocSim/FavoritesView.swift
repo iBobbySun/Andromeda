@@ -1010,6 +1010,7 @@ private struct EditRouteSheet: View {
     @State private var selectedCandidateIndex: Int = 0
     @State private var pathUpdated: Bool = false
     @State private var recalcError: String? = nil
+    @State private var favoritePickerTarget: FavoritePickerTarget? = nil
 
     init(route: SavedRoute, onSave: @escaping (SavedRoute) -> Void) {
         self.route = route
@@ -1091,9 +1092,30 @@ private struct EditRouteSheet: View {
                     DisclosureGroup("Search New Endpoints & Recalculate", isExpanded: $isRecalculateExpanded) {
                         // Start search
                         VStack(alignment: .leading, spacing: 6) {
-                            Text("Start Point")
-                                .font(.caption.weight(.semibold))
-                                .foregroundColor(.green)
+                            HStack {
+                                Text("Start Point")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundColor(.green)
+                                Spacer()
+                                Button(action: {
+                                    favoritePickerTarget = .start
+                                }) {
+                                    HStack(spacing: 4) {
+                                        Image(systemName: "star.fill")
+                                            .font(.caption2)
+                                        Text("Favorites")
+                                            .font(.caption.weight(.medium))
+                                    }
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 3)
+                                    .background(
+                                        Capsule()
+                                            .fill(Color.orange.opacity(0.15))
+                                    )
+                                    .foregroundColor(.orange)
+                                }
+                                .buttonStyle(.plain)
+                            }
                             HStack {
                                 TextField("Search start point...", text: $startSearchText)
                                     .onSubmit { searchEndpoint(isStart: true) }
@@ -1122,9 +1144,30 @@ private struct EditRouteSheet: View {
 
                         // End search
                         VStack(alignment: .leading, spacing: 6) {
-                            Text("Destination")
-                                .font(.caption.weight(.semibold))
-                                .foregroundColor(.red)
+                            HStack {
+                                Text("Destination")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundColor(.red)
+                                Spacer()
+                                Button(action: {
+                                    favoritePickerTarget = .end
+                                }) {
+                                    HStack(spacing: 4) {
+                                        Image(systemName: "star.fill")
+                                            .font(.caption2)
+                                        Text("Favorites")
+                                            .font(.caption.weight(.medium))
+                                    }
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 3)
+                                    .background(
+                                        Capsule()
+                                            .fill(Color.orange.opacity(0.15))
+                                    )
+                                    .foregroundColor(.orange)
+                                }
+                                .buttonStyle(.plain)
+                            }
                             HStack {
                                 TextField("Search destination...", text: $endSearchText)
                                     .onSubmit { searchEndpoint(isStart: false) }
@@ -1240,6 +1283,14 @@ private struct EditRouteSheet: View {
                     Button("Cancel") { dismiss() }
                 }
             }
+            .sheet(item: $favoritePickerTarget) { target in
+                FavoriteLocationPickerSheet(
+                    title: target == .start ? String(localized: "Select Start Point") : String(localized: "Select Destination"),
+                    accentColor: target == .start ? .green : .red
+                ) { item in
+                    selectFavoriteEndpoint(item, target: target)
+                }
+            }
         }
     }
 
@@ -1290,6 +1341,22 @@ private struct EditRouteSheet: View {
             recalcEndCoord = coord
             endSearchText = placeName
             if !placeName.isEmpty { endName = placeName }
+            endSearchResults = []
+        }
+        recalcError = nil
+    }
+
+    private func selectFavoriteEndpoint(_ item: SavedLocationItem, target: FavoritePickerTarget) {
+        let mapCoord = CoordTransform.wgs84ToMap(CLLocationCoordinate2D(latitude: item.lat, longitude: item.long))
+        if target == .start {
+            recalcStartCoord = mapCoord
+            startSearchText = item.name
+            if !item.name.isEmpty { startName = item.name }
+            startSearchResults = []
+        } else {
+            recalcEndCoord = mapCoord
+            endSearchText = item.name
+            if !item.name.isEmpty { endName = item.name }
             endSearchResults = []
         }
         recalcError = nil

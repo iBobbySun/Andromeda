@@ -24,7 +24,6 @@ struct RouteSimSheet: View {
     @State private var activeField: ActiveField = .none
     @State private var routeReady: Bool = false
     @State private var speedMultiplier: Double = 1.0
-    @State private var showGPXPicker: Bool = false
 
     // GPX CRS selection
     @State private var pendingGPXCoords: [CLLocationCoordinate2D] = []
@@ -32,11 +31,26 @@ struct RouteSimSheet: View {
     @State private var showGPXCRSDialog: Bool = false
 
     // Save route
-    @State private var showSaveRouteSheet: Bool = false
     @State private var saveRouteName: String = ""
 
-    // Quick saved routes picker
-    @State private var showSavedRoutesSheet: Bool = false
+    // Consolidated modal sheet state (avoids multi-.sheet conflicts on iOS 15/16)
+    @State private var activeSheet: RouteSheetModal? = nil
+
+    private enum RouteSheetModal: Identifiable {
+        case gpxPicker
+        case saveRoute
+        case savedRoutes
+        case favoriteLocation(FavoritePickerTarget)
+
+        var id: String {
+            switch self {
+            case .gpxPicker: return "gpxPicker"
+            case .saveRoute: return "saveRoute"
+            case .savedRoutes: return "savedRoutes"
+            case .favoriteLocation(let target): return "favorite_\(target.rawValue)"
+            }
+        }
+    }
 
     enum ActiveField {
         case none, start, end
@@ -223,6 +237,33 @@ struct RouteSimSheet: View {
                                     }
                                 }
                                 .padding(.horizontal)
+
+                                if !routeSimulator.isSimulating {
+                                    Button(action: {
+                                        routeSimulator.clearRoute()
+                                        routeReady = false
+                                        AlertKitAPI.present(
+                                            title: String(localized: "Route Cleared"),
+                                            icon: .done,
+                                            style: .iOS17AppleMusic,
+                                            haptic: .success
+                                        )
+                                    }) {
+                                        HStack(spacing: 6) {
+                                            Image(systemName: "xmark.circle.fill")
+                                            Text("Clear Route")
+                                        }
+                                        .frame(maxWidth: .infinity)
+                                        .padding(.vertical, 12)
+                                        .background(
+                                            RoundedRectangle(cornerRadius: 14)
+                                                .fill(Color.red.opacity(0.14))
+                                        )
+                                        .foregroundColor(.red)
+                                        .font(.subheadline.weight(.semibold))
+                                    }
+                                    .padding(.horizontal)
+                                }
                             }
                         }
                     }
@@ -255,13 +296,13 @@ struct RouteSimSheet: View {
                                 .font(.title3)
                         }
                     } else {
-                        Button(action: { showSavedRoutesSheet = true }) {
+                        Button(action: { activeSheet = .savedRoutes }) {
                             Image(systemName: "star.circle.fill")
                                 .foregroundColor(.orange)
                                 .font(.title3)
                         }
 
-                        Button(action: { showGPXPicker = true }) {
+                        Button(action: { activeSheet = .gpxPicker }) {
                             Image(systemName: "doc.badge.plus")
                                 .foregroundColor(.indigo)
                                 .font(.title3)
@@ -269,21 +310,35 @@ struct RouteSimSheet: View {
                     }
                 }
             }
-            .sheet(isPresented: $showGPXPicker) {
-                GPXDocumentPicker { url in
-                    guard let result = GPXParser.parse(url: url), !result.isEmpty else {
-                        UIApplication.shared.alert(body: String(localized: "Failed to parse GPX file or file is empty."))
-                        return
-                    }
+            .sheet(item: $activeSheet) { sheet in
+                switch sheet {
+                case .gpxPicker:
+                    GPXDocumentPicker { url in
+                        guard let result = GPXParser.parse(url: url), !result.isEmpty else {
+                            UIApplication.shared.alert(body: String(localized: "Failed to parse GPX file or file is empty."))
+                            return
+                        }
 
-                    let coords = result.allCoordinates
-                    if coords.count >= 2 {
-                        let baseName = url.deletingPathExtension().lastPathComponent
-                        pendingGPXCoords = coords
-                        pendingGPXName = baseName.isEmpty ? result.name : baseName
-                        showGPXCRSDialog = true
-                    } else {
-                        UIApplication.shared.alert(body: String(localized: "GPX file must contain at least 2 points."))
+                        let coords = result.allCoordinates
+                        if coords.count >= 2 {
+                            let baseName = url.deletingPathExtension().lastPathComponent
+                            pendingGPXCoords = coords
+                            pendingGPXName = baseName.isEmpty ? result.name : baseName
+                            showGPXCRSDialog = true
+                        } else {
+                            UIApplication.shared.alert(body: String(localized: "GPX file must contain at least 2 points."))
+                        }
+                    }
+                case .saveRoute:
+                    saveRouteSheet
+                case .savedRoutes:
+                    savedRoutesPickerSheet
+                case .favoriteLocation(let target):
+                    FavoriteLocationPickerSheet(
+                        title: target == .start ? String(localized: "Select Start Point") : String(localized: "Select Destination"),
+                        accentColor: target == .start ? .green : .red
+                    ) { item in
+                        selectFavoriteLocation(item, target: target)
                     }
                 }
             }
@@ -306,12 +361,6 @@ struct RouteSimSheet: View {
                 }
             } message: {
                 Text("Standard GPX uses WGS-84. Choose GCJ-02 or BD-09 only if exported directly from Amap/Tencent or Baidu Maps.")
-            }
-            .sheet(isPresented: $showSaveRouteSheet) {
-                saveRouteSheet
-            }
-            .sheet(isPresented: $showSavedRoutesSheet) {
-                savedRoutesPickerSheet
             }
         }
     }
@@ -580,7 +629,7 @@ struct RouteSimSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
-                    Button("Cancel") { showSaveRouteSheet = false }
+                    Button("Cancel") { activeSheet = nil }
                 }
             }
         }
@@ -614,7 +663,7 @@ struct RouteSimSheet: View {
                                 startText = saved.startName
                                 endText = saved.endName
                                 routeReady = true
-                                showSavedRoutesSheet = false
+                                activeSheet = nil
                                 showRouteOnMap()
                                 AlertKitAPI.present(
                                     title: saved.name,
@@ -663,7 +712,7 @@ struct RouteSimSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
-                    Button("Close") { showSavedRoutesSheet = false }
+                    Button("Close") { activeSheet = nil }
                 }
             }
         }
@@ -688,10 +737,27 @@ struct RouteSimSheet: View {
                     .font(.title3)
                 Text(title)
                     .font(.headline)
-                Spacer()
                 if selectedCoord != nil {
                     Image(systemName: "checkmark.circle.fill")
                         .foregroundColor(.green)
+                }
+                Spacer()
+                Button(action: {
+                    activeSheet = .favoriteLocation(field == .start ? .start : .end)
+                }) {
+                    HStack(spacing: 4) {
+                        Image(systemName: "star.fill")
+                            .font(.caption2)
+                        Text("Favorites")
+                            .font(.caption.weight(.medium))
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(
+                        Capsule()
+                            .fill(Color.orange.opacity(0.15))
+                    )
+                    .foregroundColor(.orange)
                 }
             }
             .padding(.horizontal)
@@ -827,6 +893,23 @@ struct RouteSimSheet: View {
         routeReady = false
     }
 
+    private func selectFavoriteLocation(_ item: SavedLocationItem, target: FavoritePickerTarget) {
+        let mapCoord = CoordTransform.wgs84ToMap(CLLocationCoordinate2D(latitude: item.lat, longitude: item.long))
+
+        if target == .start {
+            startCoord = mapCoord
+            startText = item.name
+            startResults = []
+        } else {
+            endCoord = mapCoord
+            endText = item.name
+            endResults = []
+        }
+
+        activeField = .none
+        routeReady = false
+    }
+
     private func calculateRoute() {
         guard let start = startCoord, let end = endCoord else { return }
         let defaultName = "\(startText) → \(endText)"
@@ -880,7 +963,7 @@ struct RouteSimSheet: View {
         } else {
             saveRouteName = String(localized: "Saved Route")
         }
-        showSaveRouteSheet = true
+        activeSheet = .saveRoute
     }
 
     private func commitSaveRoute() {
@@ -894,7 +977,7 @@ struct RouteSimSheet: View {
             return
         }
         savedRouteManager.add(saved)
-        showSaveRouteSheet = false
+        activeSheet = nil
         AlertKitAPI.present(
             title: String(localized: "Route Saved!"),
             icon: .done,
@@ -920,5 +1003,124 @@ struct RouteSimSheet: View {
             style: .iOS17AppleMusic,
             haptic: .success
         )
+    }
+}
+
+enum FavoritePickerTarget: Int, Identifiable {
+    case start
+    case end
+
+    var id: Int { rawValue }
+}
+
+struct SavedLocationItem: Identifiable {
+    let id: Int
+    let name: String
+    let lat: Double
+    let long: Double
+}
+
+struct FavoriteLocationPickerSheet: View {
+    let title: String
+    let accentColor: Color
+    let onSelect: (SavedLocationItem) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var items: [SavedLocationItem] = []
+    @State private var searchText: String = ""
+
+    private var filteredItems: [SavedLocationItem] {
+        let trimmed = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return items }
+        return items.filter { $0.name.localizedCaseInsensitiveContains(trimmed) }
+    }
+
+    var body: some View {
+        NavigationView {
+            Group {
+                if items.isEmpty {
+                    VStack(spacing: 14) {
+                        Image(systemName: "star.slash")
+                            .font(.system(size: 46))
+                            .foregroundColor(.secondary.opacity(0.5))
+                        Text("No Saved Locations")
+                            .font(.headline)
+                            .foregroundColor(.secondary)
+                        Text("Save locations in Favorites first, then pick them here.")
+                            .font(.caption)
+                            .foregroundColor(.secondary.opacity(0.8))
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal)
+                    }
+                } else if filteredItems.isEmpty {
+                    VStack(spacing: 14) {
+                        Image(systemName: "magnifyingglass")
+                            .font(.system(size: 40))
+                            .foregroundColor(.secondary.opacity(0.5))
+                        Text("No matching locations")
+                            .font(.headline)
+                            .foregroundColor(.secondary)
+                    }
+                } else {
+                    List(filteredItems) { item in
+                        Button(action: {
+                            onSelect(item)
+                            dismiss()
+                        }) {
+                            HStack(spacing: 12) {
+                                Image(systemName: iconName(for: item.name))
+                                    .foregroundColor(accentColor)
+                                    .frame(width: 34, height: 34)
+                                    .background(accentColor.opacity(0.12))
+                                    .clipShape(Circle())
+
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(item.name)
+                                        .font(.subheadline.weight(.semibold))
+                                        .foregroundColor(.primary)
+                                    Text(String(format: "%.5f, %.5f", item.lat, item.long))
+                                        .font(.caption.monospaced())
+                                        .foregroundColor(.secondary)
+                                }
+
+                                Spacer()
+
+                                Image(systemName: "arrow.down.circle.fill")
+                                    .foregroundColor(accentColor)
+                            }
+                        }
+                    }
+                    .listStyle(.insetGrouped)
+                }
+            }
+            .searchable(text: $searchText, prompt: Text("Search saved locations..."))
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarLeading) {
+                    Button("Close") { dismiss() }
+                }
+            }
+            .onAppear {
+                items = BookMarkRetrieve().enumerated().compactMap { index, bookmark in
+                    guard let lat = bookmark["lat"] as? Double,
+                          let long = bookmark["long"] as? Double else {
+                        return nil
+                    }
+                    let name = bookmark["name"] as? String ?? String(localized: "Unknown")
+                    return SavedLocationItem(id: index, name: name, lat: lat, long: long)
+                }
+            }
+        }
+    }
+
+    private func iconName(for name: String) -> String {
+        switch name {
+        case "Home": return "house.fill"
+        case "Work": return "briefcase.fill"
+        case "Gym": return "figure.run"
+        case "School": return "graduationcap.fill"
+        default: return "mappin.circle.fill"
+        }
     }
 }

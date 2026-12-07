@@ -374,6 +374,25 @@ class RouteSimulator: NSObject, ObservableObject, CLLocationManagerDelegate {
         }
     }
 
+    func clearRoute() {
+        guard !isSimulating else { return }
+        currentPointIndex = 0
+        totalPoints = 0
+        progress = 0.0
+        rawWgs84Coordinates = []
+        routePoints = []
+        routePolyline = nil
+        allRoutePolylines = []
+        availableRoutes = []
+        selectedRouteIndex = 0
+        currentPosition = nil
+        estimatedTime = ""
+        currentRouteName = ""
+        currentRouteDistance = 0.0
+        hasLoadedRoute = false
+        polylineVersion += 1
+    }
+
     func stopSimulation() {
         timer?.invalidate()
         timer = nil

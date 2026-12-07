@@ -10832,6 +10832,116 @@
           }
         }
       }
+    },
+    "Select Start Point": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择起点"
+          }
+        }
+      }
+    },
+    "Select Destination": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择终点"
+          }
+        }
+      }
+    },
+    "No Saved Locations": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂无收藏地点"
+          }
+        }
+      }
+    },
+    "Save locations in Favorites first, then pick them here.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先在收藏夹中添加地点，再从此处选择。"
+          }
+        }
+      }
+    },
+    "Search saved locations...": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "搜索收藏地点..."
+          }
+        }
+      }
+    },
+    "No matching locations": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未找到匹配的地点"
+          }
+        }
+      }
+    },
+    "Clear Route": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清除路线"
+          }
+        }
+      }
+    },
+    "Route Cleared": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "路线已清除"
+          }
+        }
+      }
+    },
+    "My Location": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前位置"
+          }
+        }
+      }
+    },
+    "Unable to get current GPS location. Please check Location Services permission.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法获取当前 GPS 位置，请检查定位服务权限。"
+          }
+        }
+      }
+    },
+    "Cannot read real GPS while simulation is active. Stop simulation first to refresh real GPS.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "定位模拟运行中无法获取新的真实 GPS，请先停止模拟以刷新真实位置。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
