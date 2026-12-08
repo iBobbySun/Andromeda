@@ -7,11 +7,34 @@
 
 import Foundation
 import CoreLocation
+import Combine
 
 
-class LocSimManager {
+class LocSimManager: ObservableObject {
+    static let shared = LocSimManager()
     static let simManager = CLSimulationManager()
-    static private(set) var isSimulating: Bool = false
+
+    @Published private(set) var isSimulating: Bool = false
+    @Published private(set) var lastSimulatedLocation: CLLocation? = nil
+
+    static var isSimulating: Bool { shared.isSimulating }
+    static var lastSimulatedLocation: CLLocation? { shared.lastSimulatedLocation }
+
+    private init() {}
+
+    private func updateState(simulating: Bool, location: CLLocation? = nil) {
+        let apply = {
+            if let location = location {
+                self.lastSimulatedLocation = location
+            }
+            self.isSimulating = simulating
+        }
+        if Thread.isMainThread {
+            apply()
+        } else {
+            DispatchQueue.main.async(execute: apply)
+        }
+    }
     
     /// Updates timezone
     static func post_required_timezone_update(){
@@ -26,7 +49,7 @@ class LocSimManager {
         simManager.appendSimulatedLocation(location)
         simManager.flush()
         simManager.startLocationSimulation()
-        isSimulating = true
+        shared.updateState(simulating: true, location: location)
         post_required_timezone_update();
     }
     
@@ -35,7 +58,7 @@ class LocSimManager {
         simManager.stopLocationSimulation()
         simManager.clearSimulatedLocations()
         simManager.flush()
-        isSimulating = false
+        shared.updateState(simulating: false)
         post_required_timezone_update();
     }
 }

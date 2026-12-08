@@ -10942,6 +10942,32 @@
           }
         }
       }
+    },
+    "quick_menu.start": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "启动"
+          }
+        }
+      }
+    },
+    "Tap a spot on the map or pick a location first before starting simulation.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先在地图上点击或选择一个地点，再启动模拟。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

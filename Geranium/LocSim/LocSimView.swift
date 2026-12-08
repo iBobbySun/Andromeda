@@ -12,6 +12,7 @@ import AlertKit
 struct LocSimView: View {
     @StateObject private var appSettings = AppSettings()
     @StateObject private var routeSimulator = RouteSimulator()
+    @ObservedObject private var simState = LocSimManager.shared
 
     @State private var locationManager = CLLocationManager()
     @State private var lat: Double = 0.0
@@ -181,7 +182,8 @@ struct LocSimView: View {
                     handleQuickMenuAction(action)
                 },
                 joystickActive: joystickActive,
-                timerActive: timerActive
+                timerActive: timerActive,
+                isSimulating: simState.isSimulating
             )
             .padding(.trailing, 16)
             .padding(.top, 60)
@@ -501,12 +503,32 @@ struct LocSimView: View {
         case .timer:
             showTimerPicker = true
         case .stop:
-            stopSimulation()
+            if simState.isSimulating {
+                stopSimulation()
+            } else {
+                resumeOrStartSimulation()
+            }
         }
     }
 
+    private func resumeOrStartSimulation() {
+        guard let lastLoc = simState.lastSimulatedLocation else {
+            UIApplication.shared.alert(
+                title: String(localized: "No Location Selected"),
+                body: String(localized: "Tap a spot on the map or pick a location first before starting simulation.")
+            )
+            return
+        }
+        let altitudeValue = Double(altitude) ?? lastLoc.altitude
+        startSimulation(wgs84Coordinate: lastLoc.coordinate, altitude: altitudeValue, moveMap: false)
+    }
+
     private func stopSimulation() {
-        LocSimManager.stopLocSim()
+        if routeSimulator.isSimulating {
+            routeSimulator.stopSimulation()
+        } else {
+            LocSimManager.stopLocSim()
+        }
         joystickActive = false
         hasActiveLocation = false
         cancelTimer()

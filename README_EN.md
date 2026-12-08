@@ -10,7 +10,7 @@
 [![iOS](https://img.shields.io/badge/iOS-15.0%2B-indigo.svg?style=for-the-badge&logo=apple)](https://github.com/iBobbySun/Andromeda)
 [![TrollStore](https://img.shields.io/badge/Requires-TrollStore-purple.svg?style=for-the-badge)](https://github.com/opa334/TrollStore)
 [![License](https://img.shields.io/badge/License-GPL--3.0-blue.svg?style=for-the-badge)](LICENSE.md)
-[![Version](https://img.shields.io/badge/Version-2.6.2-green.svg?style=for-the-badge)](https://github.com/iBobbySun/Andromeda/releases)
+[![Version](https://img.shields.io/badge/Version-2.6.3-green.svg?style=for-the-badge)](https://github.com/iBobbySun/Andromeda/releases)
 
 **Andromeda** is a powerful, modern iOS utility app featuring location simulation, route navigation, system cleaning, daemon management, and much more — all wrapped in a glassmorphism UI.
 
@@ -18,21 +18,25 @@
 
 ---
 
-## 🆕 What's New in v2.6.2
+## 🆕 What's New in v2.6.3
 
 For full release notes, see [CHANGELOG.md](CHANGELOG.md).
 
-- **⭐ Pick Favorite Locations for Route Start / Destination**: In **Andromeda Navigation**, both Start Point and Destination now feature a **Favorites** picker with search (plus Saved Route recalculation support and consolidated iOS 15/16 modal state).
-- **🧹 Clear Unstarted Planned Route**: Added a **Clear Route** button on both the bottom-left map overlay and the navigation sheet whenever a planned route is displayed before starting simulation (without interrupting active single-point spoofing).
-- **🎯 One-Tap Return to Real GPS**: Added a bottom-right **My Location** button on the map that centers the viewport on your real GPS coordinate without starting or stopping location simulation.
+- **⏯️ Dynamic Start / Stop Quick-Menu Toggle**: The map floating quick-menu button now dynamically toggles between red **Stop** (`location.slash.fill`) while simulating and green **Start** (`play.fill`) when stopped, remembering the last simulated coordinate so you can resume single-point simulation in one tap (synced across map tap, search, favorites, joystick, route simulation, and app profiles).
 
 <details>
-<summary>Previous highlights in v2.6.0 (China CRS Fix / Route Favorites / zh-Hans UI)</summary>
+<summary>Previous highlights in v2.6.2 & v2.6.0 (Favorites Route Picker / Clear Route / Real GPS / China CRS Fix)</summary>
 
-- **🌐 China Coordinate Offset Fix & Overseas Compatibility**: Unified internal storage, favorites, app profiles, route points, and `CLSimulationManager` output on standard **WGS-84**; eliminated double GCJ-02 shift bugs; upgraded boundary detection (Mainland China + Hainan polygon excluding HK/Macau/Taiwan/overseas with zero shift abroad); added iterative GCJ-02 ↔ WGS-84 (< 0.01m), BD-09 conversion, quick coordinate paste, Share Extension sync, and a configurable correction toggle (`Auto / Off / Always`) in Settings.
-- **🛣️ Route Favorites & Fine-Grained Speed Control**: Save Apple Maps and full-track GPX routes (with WGS-84 / GCJ-02 / BD-09 source CRS selection) to Favorites for one-tap offline replay; refined navigation speed slider to `0.1x` increments (**5 km/h** steps in driving mode, 5–500 km/h).
-- **⭐ Enhanced Favorites Management**: Search places directly via `MKLocalSearch` when adding favorites; swipe left on saved locations or routes to **Edit** or **Delete** (including editing coordinates/CRS, travel mode, default speed, and recalculating/replacing route paths with Apple Maps).
-- **🇨🇳 Simplified Chinese Localization**: Added 215+ `zh-Hans` translations across LocSim, Navigation, Favorites, Settings, Quick Menu, and Joystick views, plus fixed the in-app language picker reset bug (`System Default` supported).
+- **v2.6.2**:
+  - **⭐ Pick Favorite Locations for Route Start / Destination**: In **Andromeda Navigation**, both Start Point and Destination now feature a **Favorites** picker with search (plus Saved Route recalculation support and consolidated iOS 15/16 modal state).
+  - **🧹 Clear Unstarted Planned Route**: Added a **Clear Route** button on both the bottom-left map overlay and the navigation sheet whenever a planned route is displayed before starting simulation (without interrupting active single-point spoofing).
+  - **🎯 One-Tap Return to Real GPS**: Added a bottom-right **My Location** button on the map that centers the viewport on your real GPS coordinate without starting or stopping location simulation.
+
+- **v2.6.0**:
+  - **🌐 China Coordinate Offset Fix & Overseas Compatibility**: Unified internal storage, favorites, app profiles, route points, and `CLSimulationManager` output on standard **WGS-84**; eliminated double GCJ-02 shift bugs; upgraded boundary detection (Mainland China + Hainan polygon excluding HK/Macau/Taiwan/overseas with zero shift abroad); added iterative GCJ-02 ↔ WGS-84 (< 0.01m), BD-09 conversion, quick coordinate paste, Share Extension sync, and a configurable correction toggle (`Auto / Off / Always`) in Settings.
+  - **🛣️ Route Favorites & Fine-Grained Speed Control**: Save Apple Maps and full-track GPX routes (with WGS-84 / GCJ-02 / BD-09 source CRS selection) to Favorites for one-tap offline replay; refined navigation speed slider to `0.1x` increments (**5 km/h** steps in driving mode, 5–500 km/h).
+  - **⭐ Enhanced Favorites Management**: Search places directly via `MKLocalSearch` when adding favorites; swipe left on saved locations or routes to **Edit** or **Delete** (including editing coordinates/CRS, travel mode, default speed, and recalculating/replacing route paths with Apple Maps).
+  - **🇨🇳 Simplified Chinese Localization**: Added 215+ `zh-Hans` translations across LocSim, Navigation, Favorites, Settings, Quick Menu, and Joystick views, plus fixed the in-app language picker reset bug (`System Default` supported).
 
 </details>
 
@@ -107,7 +111,7 @@ For full release notes, see [CHANGELOG.md](CHANGELOG.md).
 
 ### Steps
 
-1. Download the latest `Andromeda_v2.6.2.tipa` from the [**Releases**](https://github.com/iBobbySun/Andromeda/releases) page.
+1. Download the latest `Andromeda_v2.6.3.tipa` from the [**Releases**](https://github.com/iBobbySun/Andromeda/releases) page.
 2. Open **TrollStore** on your iPhone.
 3. Tap **+** and select the downloaded `.tipa` file.
 4. Tap **Install**.

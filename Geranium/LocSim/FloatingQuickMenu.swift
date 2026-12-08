@@ -61,26 +61,60 @@ struct FloatingQuickMenu: View {
     let onAction: (QuickMenuAction) -> Void
     var joystickActive: Bool
     var timerActive: Bool
+    var isSimulating: Bool = false
     
     private let actions = QuickMenuAction.allCases
+
+    private func resolvedTitle(for action: QuickMenuAction) -> String {
+        if action == .stop && !isSimulating {
+            return String(localized: "quick_menu.start", defaultValue: "Start")
+        }
+        return action.localizedTitle
+    }
+
+    private func resolvedIcon(for action: QuickMenuAction) -> String {
+        if action == .stop && !isSimulating {
+            return "play.fill"
+        }
+        return action.icon
+    }
+
+    private func resolvedColor(for action: QuickMenuAction) -> Color {
+        if action == .stop && !isSimulating {
+            return .green
+        }
+        return action.color
+    }
+
+    private func resolvedActive(for action: QuickMenuAction) -> Bool {
+        switch action {
+        case .joystick: return joystickActive
+        case .timer: return timerActive
+        case .stop: return isSimulating
+        default: return false
+        }
+    }
     
     var body: some View {
         ScrollView(.vertical, showsIndicators: false) {
             VStack(spacing: 8) {
                 ForEach(actions, id: \.self) { action in
-                    let isActive = (action == .joystick && joystickActive) || (action == .timer && timerActive)
+                    let isActive = resolvedActive(for: action)
+                    let title = resolvedTitle(for: action)
+                    let icon = resolvedIcon(for: action)
+                    let color = resolvedColor(for: action)
                     
                     Button(action: {
                         UIImpactFeedbackGenerator(style: .light).impactOccurred()
                         onAction(action)
                     }) {
                         HStack(spacing: 6) {
-                            Text(action.localizedTitle)
+                            Text(title)
                                 .font(.system(size: 10, weight: .semibold))
                                 .foregroundColor(.white.opacity(0.9))
                                 .lineLimit(1)
                             
-                            Image(systemName: action.icon)
+                            Image(systemName: icon)
                                 .font(.system(size: 14, weight: .bold))
                                 .foregroundColor(.white)
                         }
@@ -88,8 +122,8 @@ struct FloatingQuickMenu: View {
                         .padding(.vertical, 8)
                         .background(
                             Capsule()
-                                .fill(isActive ? action.color : action.color.opacity(0.75))
-                                .shadow(color: action.color.opacity(isActive ? 0.5 : 0.25), radius: isActive ? 8 : 4, x: 0, y: 3)
+                                .fill(isActive ? color : color.opacity(0.75))
+                                .shadow(color: color.opacity(isActive ? 0.5 : 0.25), radius: isActive ? 8 : 4, x: 0, y: 3)
                         )
                         .overlay(
                             Capsule()
@@ -97,6 +131,7 @@ struct FloatingQuickMenu: View {
                         )
                         .scaleEffect(isActive ? 1.05 : 1.0)
                         .animation(.spring(response: 0.25), value: isActive)
+                        .animation(.spring(response: 0.25), value: isSimulating)
                     }
                 }
             }
