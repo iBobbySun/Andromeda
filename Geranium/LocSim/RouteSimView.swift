@@ -332,7 +332,27 @@ struct RouteSimSheet: View {
                 case .saveRoute:
                     saveRouteSheet
                 case .savedRoutes:
-                    savedRoutesPickerSheet
+                    SavedRoutesPickerSheet(
+                        onPickRoute: { saved in
+                            routeSimulator.loadSavedRoute(saved)
+                            selectedMode = saved.resolvedTravelMode
+                            speedMultiplier = min(max(saved.speedMultiplier, 0.1), 10.0)
+                            startText = saved.startName
+                            endText = saved.endName
+                            routeReady = true
+                            activeSheet = nil
+                            showRouteOnMap()
+                            AlertKitAPI.present(
+                                title: saved.name,
+                                icon: .done,
+                                style: .iOS17AppleMusic,
+                                haptic: .success
+                            )
+                        },
+                        onClose: {
+                            activeSheet = nil
+                        }
+                    )
                 case .favoriteLocation(let target):
                     FavoriteLocationPickerSheet(
                         title: target == .start ? String(localized: "Select Start Point") : String(localized: "Select Destination"),
@@ -630,89 +650,6 @@ struct RouteSimSheet: View {
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
                     Button("Cancel") { activeSheet = nil }
-                }
-            }
-        }
-    }
-
-    // MARK: - Saved Routes Picker Sheet
-    private var savedRoutesPickerSheet: some View {
-        NavigationView {
-            Group {
-                if savedRouteManager.routes.isEmpty {
-                    VStack(spacing: 14) {
-                        Image(systemName: "map")
-                            .font(.system(size: 46))
-                            .foregroundColor(.secondary.opacity(0.5))
-                        Text("No Saved Routes")
-                            .font(.headline)
-                            .foregroundColor(.secondary)
-                        Text("Calculate a route or import a GPX file, then tap Save.")
-                            .font(.caption)
-                            .foregroundColor(.secondary.opacity(0.8))
-                            .multilineTextAlignment(.center)
-                            .padding(.horizontal)
-                    }
-                } else {
-                    List {
-                        ForEach(savedRouteManager.routes) { saved in
-                            Button(action: {
-                                routeSimulator.loadSavedRoute(saved)
-                                selectedMode = saved.resolvedTravelMode
-                                speedMultiplier = min(max(saved.speedMultiplier, 0.1), 10.0)
-                                startText = saved.startName
-                                endText = saved.endName
-                                routeReady = true
-                                activeSheet = nil
-                                showRouteOnMap()
-                                AlertKitAPI.present(
-                                    title: saved.name,
-                                    icon: .done,
-                                    style: .iOS17AppleMusic,
-                                    haptic: .success
-                                )
-                            }) {
-                                HStack(spacing: 12) {
-                                    Image(systemName: saved.resolvedTravelMode.icon)
-                                        .foregroundColor(.indigo)
-                                        .frame(width: 34, height: 34)
-                                        .background(Color.indigo.opacity(0.12))
-                                        .clipShape(Circle())
-                                    VStack(alignment: .leading, spacing: 3) {
-                                        HStack(spacing: 6) {
-                                            Text(saved.name)
-                                                .font(.subheadline.weight(.semibold))
-                                                .foregroundColor(.primary)
-                                            Text(saved.sourceType.localizedBadge)
-                                                .font(.system(size: 10, weight: .bold))
-                                                .padding(.horizontal, 6)
-                                                .padding(.vertical, 2)
-                                                .background(Color.indigo.opacity(0.15))
-                                                .foregroundColor(.indigo)
-                                                .cornerRadius(4)
-                                        }
-                                        Text("\(saved.distanceText) · \(saved.coordinates.count) \(String(localized: "pts"))")
-                                            .font(.caption)
-                                            .foregroundColor(.secondary)
-                                    }
-                                    Spacer()
-                                    Image(systemName: "arrow.down.circle.fill")
-                                        .foregroundColor(.indigo)
-                                }
-                            }
-                        }
-                        .onDelete { offsets in
-                            savedRouteManager.delete(at: offsets)
-                        }
-                    }
-                    .listStyle(.insetGrouped)
-                }
-            }
-            .navigationTitle("Saved Routes")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .navigationBarLeading) {
-                    Button("Close") { activeSheet = nil }
                 }
             }
         }
@@ -1121,6 +1058,56 @@ struct FavoriteLocationPickerSheet: View {
         case "Gym": return "figure.run"
         case "School": return "graduationcap.fill"
         default: return "mappin.circle.fill"
+        }
+    }
+}
+
+private struct SavedRoutesPickerSheet: View {
+    let onPickRoute: (SavedRoute) -> Void
+    let onClose: () -> Void
+
+    @ObservedObject private var savedRouteManager = SavedRouteManager.shared
+    @State private var listEditMode: EditMode = .inactive
+    @State private var routeBeingEdited: SavedRoute? = nil
+
+    private var isReordering: Bool {
+        listEditMode == .active
+    }
+
+    var body: some View {
+        NavigationView {
+            SavedRoutesListView(
+                savedRouteManager: savedRouteManager,
+                editMode: $listEditMode,
+                mode: .picker(onPickRoute: onPickRoute),
+                onEditRoute: { route in
+                    routeBeingEdited = route
+                }
+            )
+            .navigationTitle("Saved Routes")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarLeading) {
+                    Button("Close") { onClose() }
+                }
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    if savedRouteManager.routes.count >= 2 {
+                        Button(action: {
+                            withAnimation {
+                                listEditMode = isReordering ? .inactive : .active
+                            }
+                        }) {
+                            Text(isReordering ? "Done" : "Sort")
+                                .fontWeight(isReordering ? .semibold : .regular)
+                        }
+                    }
+                }
+            }
+            .sheet(item: $routeBeingEdited) { route in
+                EditRouteSheet(route: route) { updatedRoute in
+                    savedRouteManager.update(updatedRoute)
+                }
+            }
         }
     }
 }

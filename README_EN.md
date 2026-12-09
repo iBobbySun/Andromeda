@@ -10,7 +10,7 @@
 [![iOS](https://img.shields.io/badge/iOS-15.0%2B-indigo.svg?style=for-the-badge&logo=apple)](https://github.com/iBobbySun/Andromeda)
 [![TrollStore](https://img.shields.io/badge/Requires-TrollStore-purple.svg?style=for-the-badge)](https://github.com/opa334/TrollStore)
 [![License](https://img.shields.io/badge/License-GPL--3.0-blue.svg?style=for-the-badge)](LICENSE.md)
-[![Version](https://img.shields.io/badge/Version-2.6.4-green.svg?style=for-the-badge)](https://github.com/iBobbySun/Andromeda/releases)
+[![Version](https://img.shields.io/badge/Version-2.6.5-green.svg?style=for-the-badge)](https://github.com/iBobbySun/Andromeda/releases)
 
 **Andromeda** is a powerful, modern iOS utility app featuring location simulation, route navigation, system cleaning, daemon management, and much more — all wrapped in a glassmorphism UI.
 
@@ -18,16 +18,19 @@
 
 ---
 
-## 🆕 What's New in v2.6.4
+## 🆕 What's New in v2.6.5
 
 For full release notes, see [CHANGELOG.md](CHANGELOG.md).
 
-- **🛣️ On-Map Route Start / Pause / Stop Controls**: Added bottom-left **Start Route** / **Pause & Resume** / **Stop Route** capsules with live progress percentage directly on the map; stopping a route now keeps the polyline and endpoint pins so you can restart anytime until you tap **Clear Route**.
-- **↕️ Manual Reordering in Favorites (Locations & Routes)**: Added a **Sort / Done** toolbar toggle in both Locations and Routes tabs with iOS 15-compatible drag handles and persistent ordering.
-- **🚩 Start & Destination Map Markers for Routes**: Selected Apple Maps, GPX, and saved routes now display green **Start Point** and red checkered **Destination** pins on the map during preview and active simulation.
+- **🔀 Unified Saved Routes Management Across Navigation Picker & Favorites**: The **Saved Routes** picker inside **Andromeda Navigation** now shares `SavedRoutesListView` and `EditRouteSheet` with the main **Favorites → Routes** tab, supporting **Sort / Done** drag reordering, swipe-to-**Edit** (with route recalculation) / **Delete**, long-press context menu, and consistent travel-mode cards while keeping one-tap loading into the navigation panel (iOS 15+ compatible).
 
 <details>
-<summary>Previous highlights in v2.6.3 / v2.6.2 / v2.6.0 (Start/Stop Toggle / Favorites Route Picker / Real GPS / China CRS Fix)</summary>
+<summary>Previous highlights in v2.6.4 / v2.6.3 / v2.6.2 / v2.6.0 (On-Map Route Controls / Sort / Markers / Start-Stop / China CRS Fix)</summary>
+
+- **v2.6.4**:
+  - **🛣️ On-Map Route Start / Pause / Stop Controls**: Added bottom-left **Start Route** / **Pause & Resume** / **Stop Route** capsules with live progress percentage directly on the map; stopping a route now keeps the polyline and endpoint pins so you can restart anytime until you tap **Clear Route**.
+  - **↕️ Manual Reordering in Favorites (Locations & Routes)**: Added a **Sort / Done** toolbar toggle in both Locations and Routes tabs with iOS 15-compatible drag handles and persistent ordering.
+  - **🚩 Start & Destination Map Markers for Routes**: Selected Apple Maps, GPX, and saved routes now display green **Start Point** and red checkered **Destination** pins on the map during preview and active simulation.
 
 - **v2.6.3**:
   - **⏯️ Dynamic Start / Stop Quick-Menu Toggle**: The map floating quick-menu button dynamically toggles between red **Stop** (`location.slash.fill`) while simulating and green **Start** (`play.fill`) when stopped, remembering the last simulated coordinate so you can resume single-point simulation in one tap (synced across map tap, search, favorites, joystick, route simulation, and app profiles).
@@ -116,7 +119,7 @@ For full release notes, see [CHANGELOG.md](CHANGELOG.md).
 
 ### Steps
 
-1. Download the latest `Andromeda_v2.6.4.tipa` from the [**Releases**](https://github.com/iBobbySun/Andromeda/releases) page.
+1. Download the latest `Andromeda_v2.6.5.tipa` from the [**Releases**](https://github.com/iBobbySun/Andromeda/releases) page.
 2. Open **TrollStore** on your iPhone.
 3. Tap **+** and select the downloaded `.tipa` file.
 4. Tap **Install**.
