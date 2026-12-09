@@ -399,19 +399,8 @@ class RouteSimulator: NSObject, ObservableObject, CLLocationManagerDelegate {
         isSimulating = false
         isPaused = false
         currentPointIndex = 0
-        totalPoints = 0
         progress = 0.0
-        rawWgs84Coordinates = []
-        routePoints = []
-        routePolyline = nil
-        allRoutePolylines = []
-        availableRoutes = []
         currentPosition = nil
-        estimatedTime = ""
-        currentRouteName = ""
-        currentRouteDistance = 0.0
-        hasLoadedRoute = false
-        polylineVersion += 1
         locationManager.stopUpdatingLocation()
         endBackgroundTask()
         LocSimManager.stopLocSim()

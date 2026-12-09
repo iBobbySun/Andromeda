@@ -154,6 +154,11 @@ class SavedRouteManager: ObservableObject {
         save()
     }
 
+    func move(fromOffsets source: IndexSet, toOffset destination: Int) {
+        routes.move(fromOffsets: source, toOffset: destination)
+        save()
+    }
+
     // MARK: - Douglas-Peucker Simplification (for huge GPX files)
 
     private static func simplifyDouglasPeucker(

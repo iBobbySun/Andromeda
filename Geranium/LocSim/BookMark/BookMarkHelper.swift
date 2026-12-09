@@ -39,6 +39,12 @@ func BookMarkUpdate(at index: Int, lat: Double, long: Double, name: String) -> B
     return true
 }
 
+func BookMarkMove(fromOffsets source: IndexSet, toOffset destination: Int) {
+    var bookmarks = BookMarkRetrieve()
+    bookmarks.move(fromOffsets: source, toOffset: destination)
+    UserDefaults(suiteName: sharedUserDefaultsSuiteName)?.set(bookmarks, forKey: "bookmarks")
+}
+
 func isThereAnyMika() -> Bool {
     let plistPath = "/var/mobile/Library/Preferences/com.mika.LocationSimulation.plist"
     guard FileManager.default.fileExists(atPath: plistPath) else {

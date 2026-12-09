@@ -289,7 +289,7 @@ struct RouteSimSheet: View {
                     if routeSimulator.isSimulating {
                         Button(action: {
                             routeSimulator.stopSimulation()
-                            routeReady = false
+                            routeReady = routeSimulator.hasLoadedRoute
                         }) {
                             Image(systemName: "stop.circle.fill")
                                 .foregroundColor(.red)
@@ -542,7 +542,7 @@ struct RouteSimSheet: View {
 
                 Button(action: {
                     routeSimulator.stopSimulation()
-                    routeReady = false
+                    routeReady = routeSimulator.hasLoadedRoute
                     AlertKitAPI.present(
                         title: String(localized: "Route Stopped"),
                         icon: .done,

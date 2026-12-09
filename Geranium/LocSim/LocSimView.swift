@@ -211,28 +211,61 @@ struct LocSimView: View {
                 .transition(.opacity.combined(with: .scale(scale: 0.8)))
             }
 
-            // MARK: - Bottom Map Controls (Clear Route, Timer, Real GPS)
+            // MARK: - Bottom Map Controls (Route Controls, Timer, Real GPS)
             VStack {
                 Spacer()
                 HStack(alignment: .bottom) {
                     VStack(alignment: .leading, spacing: 10) {
-                        if hasUnstartedPlannedRoute {
-                            Button(action: clearPlannedRoute) {
-                                HStack(spacing: 6) {
-                                    Image(systemName: "xmark.circle.fill")
-                                    Text("Clear Route")
-                                        .font(.system(size: 13, weight: .semibold))
+                        if routeSimulator.isSimulating {
+                            HStack(spacing: 8) {
+                                mapCapsuleButton(
+                                    title: routeSimulator.isPaused ? "Resume" : "Pause",
+                                    icon: routeSimulator.isPaused ? "play.fill" : "pause.fill",
+                                    color: .orange
+                                ) {
+                                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                    routeSimulator.togglePause()
                                 }
-                                .foregroundColor(.red)
-                                .padding(.horizontal, 14)
-                                .padding(.vertical, 9)
-                                .background(.ultraThinMaterial)
-                                .clipShape(Capsule())
-                                .overlay(
-                                    Capsule()
-                                        .stroke(Color.red.opacity(0.35), lineWidth: 1)
+
+                                mapCapsuleButton(
+                                    title: "Stop Route",
+                                    icon: "stop.fill",
+                                    color: .red,
+                                    action: stopRouteFromMap
                                 )
-                                .shadow(color: .black.opacity(0.15), radius: 8, x: 0, y: 3)
+
+                                Text("\(Int(routeSimulator.progress * 100))%")
+                                    .font(.system(size: 12, weight: .bold, design: .monospaced))
+                                    .foregroundColor(.primary)
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 9)
+                                    .background(.ultraThinMaterial)
+                                    .clipShape(Capsule())
+                                    .overlay(
+                                        Capsule()
+                                            .stroke(Color.white.opacity(0.25), lineWidth: 1)
+                                    )
+                                    .shadow(color: .black.opacity(0.15), radius: 8, x: 0, y: 3)
+                            }
+                        } else if routeSimulator.hasLoadedRoute || hasUnstartedPlannedRoute {
+                            HStack(spacing: 8) {
+                                if routeSimulator.hasLoadedRoute {
+                                    mapCapsuleButton(
+                                        title: "Start Route",
+                                        icon: "play.fill",
+                                        color: .green,
+                                        action: startRouteFromMap
+                                    )
+                                }
+
+                                if hasUnstartedPlannedRoute {
+                                    mapCapsuleButton(
+                                        title: "Clear Route",
+                                        icon: "xmark.circle.fill",
+                                        color: .red,
+                                        action: clearPlannedRoute
+                                    )
+                                }
                             }
                         }
 
@@ -534,6 +567,56 @@ struct LocSimView: View {
         cancelTimer()
         AlertKitAPI.present(
             title: String(localized: "Stopped!"),
+            icon: .done,
+            style: .iOS17AppleMusic,
+            haptic: .success
+        )
+    }
+
+    @ViewBuilder
+    private func mapCapsuleButton(
+        title: LocalizedStringKey,
+        icon: String,
+        color: Color,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Image(systemName: icon)
+                Text(title)
+                    .font(.system(size: 13, weight: .semibold))
+            }
+            .foregroundColor(color)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 9)
+            .background(.ultraThinMaterial)
+            .clipShape(Capsule())
+            .overlay(
+                Capsule()
+                    .stroke(color.opacity(0.35), lineWidth: 1)
+            )
+            .shadow(color: .black.opacity(0.15), radius: 8, x: 0, y: 3)
+        }
+    }
+
+    private func startRouteFromMap() {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        routeSimulator.startSimulation(altitude: Double(altitude) ?? 0.0)
+        AlertKitAPI.present(
+            title: String(localized: "Route Started"),
+            icon: .done,
+            style: .iOS17AppleMusic,
+            haptic: .success
+        )
+    }
+
+    private func stopRouteFromMap() {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        routeSimulator.stopSimulation()
+        joystickActive = false
+        hasActiveLocation = false
+        AlertKitAPI.present(
+            title: String(localized: "Route Stopped"),
             icon: .done,
             style: .iOS17AppleMusic,
             haptic: .success

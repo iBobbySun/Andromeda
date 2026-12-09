@@ -43,6 +43,11 @@ struct FavoritesView: View {
     // Edit location & route state
     @State private var bookmarkBeingEdited: EditableBookmark? = nil
     @State private var routeBeingEdited: SavedRoute? = nil
+    @State private var listEditMode: EditMode = .inactive
+
+    private var isReordering: Bool {
+        listEditMode == .active
+    }
 
     enum FavoriteTab: String, CaseIterable {
         case locations
@@ -108,8 +113,19 @@ struct FavoritesView: View {
                         isPresented = false
                     }
                 }
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    if selectedTab == .locations {
+                ToolbarItemGroup(placement: .navigationBarTrailing) {
+                    if (selectedTab == .locations ? bookmarks.count : savedRouteManager.routes.count) >= 2 {
+                        Button(action: {
+                            withAnimation {
+                                listEditMode = isReordering ? .inactive : .active
+                            }
+                        }) {
+                            Text(isReordering ? "Done" : "Sort")
+                                .fontWeight(isReordering ? .semibold : .regular)
+                        }
+                    }
+
+                    if selectedTab == .locations && !isReordering {
                         Button(action: {
                             addInputMode = hasActiveLocation ? .current : .search
                             resetAddFavoriteFields()
@@ -120,6 +136,9 @@ struct FavoritesView: View {
                         }
                     }
                 }
+            }
+            .onChange(of: selectedTab) { _ in
+                listEditMode = .inactive
             }
             .sheet(isPresented: $showAddSheet) {
                 addFavoriteSheet()
@@ -174,6 +193,7 @@ struct FavoritesView: View {
                     let long = bookmark["long"] as? Double ?? 0
 
                     Button(action: {
+                        guard !isReordering else { return }
                         onSelectLocation(lat, long, name)
                         isPresented = false
                     }) {
@@ -235,7 +255,12 @@ struct FavoritesView: View {
                         }
                     }
                 }
+                .onMove { from, to in
+                    bookmarks.move(fromOffsets: from, toOffset: to)
+                    BookMarkMove(fromOffsets: from, toOffset: to)
+                }
             }
+            .environment(\.editMode, $listEditMode)
             .listStyle(.insetGrouped)
         }
     }
@@ -265,6 +290,7 @@ struct FavoritesView: View {
                 ForEach(savedRouteManager.routes) { route in
                     HStack(spacing: 12) {
                         Button(action: {
+                            guard !isReordering else { return }
                             onSelectRoute(route, true)
                             isPresented = false
                         }) {
@@ -302,6 +328,7 @@ struct FavoritesView: View {
                         .buttonStyle(.plain)
 
                         Button(action: {
+                            guard !isReordering else { return }
                             onSelectRoute(route, false)
                             isPresented = false
                         }) {
@@ -348,7 +375,11 @@ struct FavoritesView: View {
                         }
                     }
                 }
+                .onMove { from, to in
+                    savedRouteManager.move(fromOffsets: from, toOffset: to)
+                }
             }
+            .environment(\.editMode, $listEditMode)
             .listStyle(.insetGrouped)
         }
     }

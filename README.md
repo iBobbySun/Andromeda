@@ -10,7 +10,7 @@
 [![iOS](https://img.shields.io/badge/iOS-15.0%2B-indigo.svg?style=for-the-badge&logo=apple)](https://github.com/iBobbySun/Andromeda)
 [![TrollStore](https://img.shields.io/badge/Requires-TrollStore-purple.svg?style=for-the-badge)](https://github.com/opa334/TrollStore)
 [![License](https://img.shields.io/badge/License-GPL--3.0-blue.svg?style=for-the-badge)](LICENSE.md)
-[![Version](https://img.shields.io/badge/Version-2.6.3-green.svg?style=for-the-badge)](https://github.com/iBobbySun/Andromeda/releases)
+[![Version](https://img.shields.io/badge/Version-2.6.4-green.svg?style=for-the-badge)](https://github.com/iBobbySun/Andromeda/releases)
 
 **Andromeda** 是一款面向巨魔（TrollStore）设备的现代 iOS 实用工具，集成了高精度定位模拟、路线导航回放、系统垃圾清理与后台守护进程管理等功能。
 
@@ -18,14 +18,19 @@
 
 ---
 
-## 🆕 v2.6.3 更新内容
+## 🆕 v2.6.4 更新内容
 
 完整更新日志请查看 [CHANGELOG.md](CHANGELOG.md)。
 
-- **⏯️ 地图快捷菜单「停止 / 启动」动态切换**：模拟定位运行中显示红色 **「停止」**，点击停止后自动切换为绿色 **「启动」** 并记忆上次目标位置，支持一键恢复单点模拟（与点地图、搜索、收藏夹、摇杆、路线导航等所有入口实时同步状态）。
+- **🛣️ 地图直接控制路线启停**：地图左下角新增 **「启动路线 / 暂停继续 / 停止路线」** 与实时进度胶囊；点击停止路线后会保留路线与起终点标记，可随时再次一键启动，仅「清除路线」才会清空轨迹。
+- **↕️ 收藏夹（地点 / 路线）手动排序**：收藏夹右上角新增 **「排序 / 完成」** 按钮，支持拖动把手调整地点或路线顺序并自动保存（兼容 iOS 15+）。
+- **🚩 路线预览与导航起终点标记**：当前选中的规划路线、GPX 或收藏路线会在地图上自动标出 **绿色起点旗帜** 与 **红色终点旗帜**，随切换备选路线或清除路线同步更新。
 
 <details>
-<summary>查看 v2.6.2 & v2.6.0 主要特性（收藏夹选点 / 清除路线 / 回到真实位置 / 坐标系纠偏）</summary>
+<summary>查看 v2.6.3 / v2.6.2 / v2.6.0 主要特性（快捷启停 / 收藏夹选点 / 清除路线 / 回到真实位置 / 坐标系纠偏）</summary>
+
+- **v2.6.3**：
+  - **⏯️ 地图快捷菜单「停止 / 启动」动态切换**：模拟定位运行中显示红色 **「停止」**，点击停止后自动切换为绿色 **「启动」** 并记忆上次目标位置，支持一键恢复单点模拟（与点地图、搜索、收藏夹、摇杆、路线导航等所有入口实时同步状态）。
 
 - **v2.6.2**：
   - **⭐ 模拟导航起终点支持从收藏夹选点**：点击「路线 → Andromeda 模拟导航」后，起点与终点均支持直接点击 **★ 收藏夹** 搜索并选取已收藏地点（路线编辑页重新算路同步支持，并优化 iOS 15/16 弹窗兼容性）。
@@ -111,7 +116,7 @@
 
 ### 安装步骤
 
-1. 前往 [**Releases**](https://github.com/iBobbySun/Andromeda/releases) 页面下载最新的 `Andromeda_v2.6.3.tipa`。
+1. 前往 [**Releases**](https://github.com/iBobbySun/Andromeda/releases) 页面下载最新的 `Andromeda_v2.6.4.tipa`。
 2. 在 iPhone 上打开 **TrollStore**。
 3. 点击右上角 **+** 号并选择下载好的 `.tipa` 文件。
 4. 点击 **Install** 完成安装。

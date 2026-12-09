@@ -97,6 +97,46 @@ struct CustomMapView: UIViewRepresentable {
             context.coordinator.currentPolylines = []
             context.coordinator.lastPolylineVersion = polylineVersion
         }
+
+        // Update route start/end endpoint markers for currently selected route
+        let displayedPolyline: MKPolyline? = !allRoutePolylines.isEmpty
+            ? (selectedRouteIndex < allRoutePolylines.count ? allRoutePolylines[selectedRouteIndex] : allRoutePolylines.first)
+            : routePolyline
+
+        if let polyline = displayedPolyline, polyline.pointCount >= 2 {
+            let pts = polyline.points()
+            let startCoord = pts[0].coordinate
+            let endCoord = pts[polyline.pointCount - 1].coordinate
+
+            if let startAnn = context.coordinator.startAnnotation {
+                if startAnn.coordinate.latitude != startCoord.latitude || startAnn.coordinate.longitude != startCoord.longitude {
+                    startAnn.coordinate = startCoord
+                }
+            } else {
+                let ann = RouteEndpointAnnotation(kind: .start, coordinate: startCoord)
+                uiView.addAnnotation(ann)
+                context.coordinator.startAnnotation = ann
+            }
+
+            if let endAnn = context.coordinator.endAnnotation {
+                if endAnn.coordinate.latitude != endCoord.latitude || endAnn.coordinate.longitude != endCoord.longitude {
+                    endAnn.coordinate = endCoord
+                }
+            } else {
+                let ann = RouteEndpointAnnotation(kind: .end, coordinate: endCoord)
+                uiView.addAnnotation(ann)
+                context.coordinator.endAnnotation = ann
+            }
+        } else {
+            if let startAnn = context.coordinator.startAnnotation {
+                uiView.removeAnnotation(startAnn)
+                context.coordinator.startAnnotation = nil
+            }
+            if let endAnn = context.coordinator.endAnnotation {
+                uiView.removeAnnotation(endAnn)
+                context.coordinator.endAnnotation = nil
+            }
+        }
         
         // Update moving position annotation
         if let position = movingPosition {
@@ -129,6 +169,8 @@ struct CustomMapView: UIViewRepresentable {
         var selectedIndex: Int = 0
         var lastPolylineVersion: Int = -1
         var movingAnnotation: MovingAnnotation? = nil
+        var startAnnotation: RouteEndpointAnnotation? = nil
+        var endAnnotation: RouteEndpointAnnotation? = nil
 
         init(_ parent: CustomMapView) {
             self.parent = parent
@@ -250,6 +292,23 @@ struct CustomMapView: UIViewRepresentable {
                 return view
             }
             
+            if let endpoint = annotation as? RouteEndpointAnnotation {
+                let id = "RouteEndpoint"
+                let view = (mapView.dequeueReusableAnnotationView(withIdentifier: id) as? MKMarkerAnnotationView)
+                    ?? MKMarkerAnnotationView(annotation: annotation, reuseIdentifier: id)
+                view.annotation = annotation
+                view.canShowCallout = true
+                view.displayPriority = .required
+                if endpoint.kind == .start {
+                    view.markerTintColor = .systemGreen
+                    view.glyphImage = UIImage(systemName: "flag.fill")
+                } else {
+                    view.markerTintColor = .systemRed
+                    view.glyphImage = UIImage(systemName: "flag.checkered") ?? UIImage(systemName: "flag.fill")
+                }
+                return view
+            }
+
             return nil
         }
     }
@@ -258,4 +317,21 @@ struct CustomMapView: UIViewRepresentable {
 class MovingAnnotation: NSObject, MKAnnotation {
     @objc dynamic var coordinate: CLLocationCoordinate2D = CLLocationCoordinate2D()
     var title: String?
+}
+
+class RouteEndpointAnnotation: NSObject, MKAnnotation {
+    enum Kind {
+        case start
+        case end
+    }
+
+    let kind: Kind
+    @objc dynamic var coordinate: CLLocationCoordinate2D
+    var title: String?
+
+    init(kind: Kind, coordinate: CLLocationCoordinate2D) {
+        self.kind = kind
+        self.coordinate = coordinate
+        self.title = kind == .start ? String(localized: "Start Point") : String(localized: "Destination")
+    }
 }
