@@ -11008,6 +11008,596 @@
           }
         }
       }
+    },
+    "Once": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一次"
+          }
+        }
+      }
+    },
+    "Daily": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每天"
+          }
+        }
+      }
+    },
+    "Weekly": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每周"
+          }
+        }
+      }
+    },
+    "Set Location": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "修改定位"
+          }
+        }
+      }
+    },
+    "Stop Simulation": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "停止模拟"
+          }
+        }
+      }
+    },
+    "Once: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一次：%@"
+          }
+        }
+      }
+    },
+    "Daily at %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每天 %@"
+          }
+        }
+      }
+    },
+    "Weekly: %@ at %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每周 %@ %@"
+          }
+        }
+      }
+    },
+    "Failed to write schedules (code %d)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "写入定时任务失败（错误码 %d）"
+          }
+        }
+      }
+    },
+    "Failed to encode schedules": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "定时任务编码失败"
+          }
+        }
+      }
+    },
+    "No enabled tasks; daemon removed": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有已启用的任务，已卸载守护进程"
+          }
+        }
+      }
+    },
+    "Daemon installed": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "守护进程已安装"
+          }
+        }
+      }
+    },
+    "Daemon install failed (code %d)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "守护进程安装失败（错误码 %d）"
+          }
+        }
+      }
+    },
+    "Failed to write daemon plist": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "写入守护进程配置失败"
+          }
+        }
+      }
+    },
+    "Daemon ready": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "守护进程已就绪"
+          }
+        }
+      }
+    },
+    "Daemon not installed": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "守护进程未安装"
+          }
+        }
+      }
+    },
+    "No enabled tasks": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有已启用的任务"
+          }
+        }
+      }
+    },
+    "Syncing daemon…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在同步守护进程…"
+          }
+        }
+      }
+    },
+    "Scheduled Location": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "定时定位"
+          }
+        }
+      }
+    },
+    "Scheduled Tasks": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "定时任务"
+          }
+        }
+      }
+    },
+    "No Scheduled Tasks": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂无定时任务"
+          }
+        }
+      }
+    },
+    "Add a task and the LaunchDaemon will be installed automatically. Tasks keep firing after the app is swiped away.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加任务后将自动安装守护进程；划掉 App 后任务仍会执行。"
+          }
+        }
+      }
+    },
+    "Last Run": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上次执行"
+          }
+        }
+      }
+    },
+    "Time": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "时间"
+          }
+        }
+      }
+    },
+    "Tasks are fired by the system launchd daemon, so they keep running after the app is swiped away. The device must stay jailbroken; after a reboot, re-activate the jailbreak to resume schedules.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "任务由系统 launchd 守护进程触发，划掉 App 后仍会执行。设备需保持越狱状态；重启后请重新激活越狱以恢复定时任务。"
+          }
+        }
+      }
+    },
+    "Daemon test started": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "守护进程测试已启动"
+          }
+        }
+      }
+    },
+    "The root helper set the simulated location to %@. If the location does not change, check daemon.log in /var/mobile/Library/Andromeda.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已通过 root helper 将定位修改为 %@。若定位没有变化，请查看 /var/mobile/Library/Andromeda/daemon.log。"
+          }
+        }
+      }
+    },
+    "Daemon test failed": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "守护进程测试失败"
+          }
+        }
+      }
+    },
+    "Root helper exited with code %d. See daemon.log in /var/mobile/Library/Andromeda.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "root helper 退出码 %d，请查看 /var/mobile/Library/Andromeda/daemon.log。"
+          }
+        }
+      }
+    },
+    "Test Daemon Now": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "立即测试守护进程"
+          }
+        }
+      }
+    },
+    "Stops location simulation": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "停止定位模拟"
+          }
+        }
+      }
+    },
+    "Next: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下次：%@"
+          }
+        }
+      }
+    },
+    "Name (e.g. Office)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "名称（例如：公司）"
+          }
+        }
+      }
+    },
+    "Task": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "任务"
+          }
+        }
+      }
+    },
+    "Action": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "动作"
+          }
+        }
+      }
+    },
+    "Schedule": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "时间"
+          }
+        }
+      }
+    },
+    "Repeat": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重复"
+          }
+        }
+      }
+    },
+    "Date & Time": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "日期与时间"
+          }
+        }
+      }
+    },
+    "The daemon applies the task even when Andromeda is closed. One-off tasks expire after they fire; use the toggle to pause a task.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "即使 Andromeda 已关闭，守护进程仍会执行任务。一次性任务执行后自动失效；可用开关暂停任务。"
+          }
+        }
+      }
+    },
+    "New Schedule": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新建定时任务"
+          }
+        }
+      }
+    },
+    "Edit Schedule": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "编辑定时任务"
+          }
+        }
+      }
+    },
+    "Apply Coordinates": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "应用坐标"
+          }
+        }
+      }
+    },
+    "No simulated location is active right now.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前没有正在模拟的位置。"
+          }
+        }
+      }
+    },
+    "Pick from Favorites": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从收藏夹选择"
+          }
+        }
+      }
+    },
+    "None": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未选择"
+          }
+        }
+      }
+    },
+    "Weekdays": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "星期"
+          }
+        }
+      }
+    },
+    "Enter a valid latitude and longitude.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请输入有效的经纬度。"
+          }
+        }
+      }
+    },
+    "Please select a location first.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先选择位置。"
+          }
+        }
+      }
+    },
+    "Select at least one weekday.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请至少选择一个星期。"
+          }
+        }
+      }
+    },
+    "Please choose a future date and time.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请选择未来的日期与时间。"
+          }
+        }
+      }
+    },
+    "Missed schedule applied: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已补执行定时任务：%@"
+          }
+        }
+      }
+    },
+    "Failed to remove daemon (code %d)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "卸载守护进程失败（错误码 %d）"
+          }
+        }
+      }
+    },
+    "Diagnostics": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "诊断"
+          }
+        }
+      }
+    },
+    "Copy Daemon Log": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制守护进程日志"
+          }
+        }
+      }
+    },
+    "Refresh": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "刷新"
+          }
+        }
+      }
+    },
+    "No daemon log yet.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂无守护进程日志。"
+          }
+        }
+      }
+    },
+    "Tasks are fired by the system launchd daemon, so they keep running after the app is swiped away. The device must stay jailbroken; after a reboot, re-activate the jailbreak to resume schedules. The daemon log is also exported to Documents/AndromedaDiagnostics for USB retrieval.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "任务由系统 launchd 守护进程触发，划掉 App 后仍会执行。设备需保持越狱状态；重启后请重新激活越狱以恢复定时任务。守护进程日志也会导出到 Documents/AndromedaDiagnostics，可通过 USB 读取。"
+          }
+        }
+      }
+    },
+    "Daemon running": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "守护进程运行中"
+          }
+        }
+      }
+    },
+    "Failed to write schedules: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "写入定时任务失败：%@"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

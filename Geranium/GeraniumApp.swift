@@ -17,6 +17,7 @@ struct GeraniumApp: App {
                         UIApplication.shared.alert(title:"Andromeda wasn't installed with TrollStore", body:"Unable to create test file. The app cannot work without the correct entitlements. Please use TrollStore to install it.", withButton:true)
                     }
                     _ = RootHelper.loadMCM()
+                    ScheduledLocationManager.shared.refreshDiagnostics()
                 }
                 .sheet(isPresented: $appSettings.isFirstRun) {
                     if #available(iOS 16.0, *) {

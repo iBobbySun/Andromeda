@@ -15,6 +15,7 @@ enum QuickMenuAction: String, CaseIterable {
     case route = "Route"
     case altitude = "Altitude"
     case timer = "Timer"
+    case schedule = "Schedule"
     case stop = "Stop"
     
     var localizedTitle: String {
@@ -26,6 +27,7 @@ enum QuickMenuAction: String, CaseIterable {
         case .route: return String(localized: "Route")
         case .altitude: return String(localized: "Altitude")
         case .timer: return String(localized: "Timer")
+        case .schedule: return String(localized: "Scheduled Location")
         case .stop: return String(localized: "Stop")
         }
     }
@@ -39,6 +41,7 @@ enum QuickMenuAction: String, CaseIterable {
         case .route: return "car.fill"
         case .altitude: return "mountain.2.fill"
         case .timer: return "timer"
+        case .schedule: return "calendar.badge.clock"
         case .stop: return "location.slash.fill"
         }
     }
@@ -52,6 +55,7 @@ enum QuickMenuAction: String, CaseIterable {
         case .route: return .blue
         case .altitude: return .purple
         case .timer: return .orange
+        case .schedule: return .teal
         case .stop: return .red
         }
     }

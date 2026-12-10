@@ -13,6 +13,8 @@ struct LocSimView: View {
     @StateObject private var appSettings = AppSettings()
     @StateObject private var routeSimulator = RouteSimulator()
     @ObservedObject private var simState = LocSimManager.shared
+    @ObservedObject private var scheduleManager = ScheduledLocationManager.shared
+    @Environment(\.scenePhase) private var scenePhase
 
     @State private var locationManager = CLLocationManager()
     @State private var lat: Double = 0.0
@@ -49,6 +51,9 @@ struct LocSimView: View {
     @State private var timerActive: Bool = false
     @State private var simTimer: Timer? = nil
 
+    // Scheduled location
+    @State private var showScheduledLocations: Bool = false
+
     var body: some View {
         LocSimMainView()
     }
@@ -73,6 +78,10 @@ struct LocSimView: View {
             )
             .onAppear {
                 locationManager.requestAlwaysAuthorization()
+                scheduleManager.resyncOnLaunch {
+                    handleScheduledCatchUpIfNeeded()
+                }
+                scheduleManager.setRouteSimulationActive(routeSimulator.isSimulating && scenePhase == .active)
             }
             .onChange(of: tappedCoordinate) { newCoord in
                 guard let coord = newCoord else { return }
@@ -367,6 +376,31 @@ struct LocSimView: View {
                 AlertKitAPI.present(title: name, icon: .done, style: .iOS17AppleMusic, haptic: .success)
             }
         }
+        .sheet(isPresented: $showScheduledLocations) {
+            ScheduledLocationsView(
+                isPresented: $showScheduledLocations,
+                currentLat: lat,
+                currentLong: long,
+                hasActiveLocation: hasActiveLocation,
+                currentAltitude: Double(altitude) ?? 0.0
+            )
+        }
+        .onChange(of: scenePhase) { phase in
+            if phase == .active {
+                scheduleManager.resyncOnLaunch {
+                    handleScheduledCatchUpIfNeeded()
+                }
+                scheduleManager.setRouteSimulationActive(routeSimulator.isSimulating)
+            } else {
+                scheduleManager.setRouteSimulationActive(false)
+            }
+        }
+        .onChange(of: routeSimulator.isSimulating) { running in
+            scheduleManager.setRouteSimulationActive(running && scenePhase == .active)
+        }
+        .onDisappear {
+            scheduleManager.setRouteSimulationActive(false)
+        }
     }
 
     // MARK: - Simulation Entry Points
@@ -485,6 +519,50 @@ struct LocSimView: View {
         return String(format: "%02d:%02d", m, s)
     }
 
+    // MARK: - Scheduled Location Catch-Up
+
+    /// Applies a schedule that the daemon could not run (device rebooted,
+    /// jailbreak inactive, daemon missing) within the 12h catch-up window.
+    private func handleScheduledCatchUpIfNeeded() {
+        guard let catchUp = scheduleManager.pendingCatchUp() else { return }
+        let task = catchUp.task
+
+        if task.action == .stopSimulation {
+            if routeSimulator.isSimulating {
+                routeSimulator.stopSimulation()
+            } else {
+                LocSimManager.stopLocSim()
+            }
+            joystickActive = false
+            hasActiveLocation = false
+        } else {
+            let coordinate = CLLocationCoordinate2D(latitude: task.latitude, longitude: task.longitude)
+            lat = coordinate.latitude
+            long = coordinate.longitude
+            hasActiveLocation = true
+            joystickCoordinate = coordinate
+            let location = CLLocation(
+                coordinate: coordinate,
+                altitude: task.altitude,
+                horizontalAccuracy: 5,
+                verticalAccuracy: 5,
+                timestamp: Date()
+            )
+            LocSimManager.startLocSim(location: location)
+        }
+
+        scheduleManager.markCaughtUp(task: task, at: catchUp.candidate)
+        AlertKitAPI.present(
+            title: String(
+                format: String(localized: "Missed schedule applied: %@"),
+                task.name
+            ),
+            icon: .done,
+            style: .iOS17AppleMusic,
+            haptic: .success
+        )
+    }
+
     // MARK: - Quick Menu Handler
     private func handleQuickMenuAction(_ action: QuickMenuAction) {
         switch action {
@@ -535,6 +613,8 @@ struct LocSimView: View {
             }
         case .timer:
             showTimerPicker = true
+        case .schedule:
+            showScheduledLocations = true
         case .stop:
             if simState.isSimulating {
                 stopSimulation()

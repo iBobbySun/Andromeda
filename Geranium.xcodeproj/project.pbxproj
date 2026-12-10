@@ -61,6 +61,8 @@
 		BB110007000000070000AA07 /* FloatingQuickMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB110007000000070000BB07 /* FloatingQuickMenu.swift */; };
 		BB110008000000080000AA08 /* SavedRoute.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB110008000000080000BB08 /* SavedRoute.swift */; };
 		BB110009000000090000AA09 /* CoordTransform.swift in Sources */ = {isa = PBXBuildFile; fileRef = F82C58032E37786D00F76DFA /* CoordTransform.swift */; };
+		BB11000A0000000A0000AA0A /* ScheduledLocation.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB11000A0000000A0000BB0A /* ScheduledLocation.swift */; };
+		BB11000B0000000B0000AA0B /* ScheduledLocationsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB11000B0000000B0000BB0B /* ScheduledLocationsView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -184,6 +186,8 @@
 		BB110005000000050000BB05 /* AppProfilesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Geranium/LocSim/AppProfilesView.swift"; sourceTree = SOURCE_ROOT; };
 		BB110007000000070000BB07 /* FloatingQuickMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Geranium/LocSim/FloatingQuickMenu.swift"; sourceTree = SOURCE_ROOT; };
 		BB110008000000080000BB08 /* SavedRoute.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SavedRoute.swift; sourceTree = "<group>"; };
+		BB11000A0000000A0000BB0A /* ScheduledLocation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScheduledLocation.swift; sourceTree = "<group>"; };
+		BB11000B0000000B0000BB0B /* ScheduledLocationsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScheduledLocationsView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -274,6 +278,8 @@
 				F82C58052E37790000F76DFA /* RouteSimulator.swift */,
 				F82C58072E37790100F76DFA /* RouteSimView.swift */,
 				BB110008000000080000BB08 /* SavedRoute.swift */,
+				BB11000A0000000A0000BB0A /* ScheduledLocation.swift */,
+				BB11000B0000000B0000BB0B /* ScheduledLocationsView.swift */,
 			);
 			path = LocSim;
 			sourceTree = "<group>";
@@ -643,6 +649,8 @@
 				BB110005000000050000AA05 /* AppProfilesView.swift in Sources */,
 				BB110007000000070000AA07 /* FloatingQuickMenu.swift in Sources */,
 				BB110008000000080000AA08 /* SavedRoute.swift in Sources */,
+				BB11000A0000000A0000AA0A /* ScheduledLocation.swift in Sources */,
+				BB11000B0000000B0000AA0B /* ScheduledLocationsView.swift in Sources */,
 
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -900,7 +908,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.6.5;
+				MARKETING_VERSION = 2.6.6;
 				PRODUCT_BUNDLE_IDENTIFIER = com.son3ra1n.andromeda;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -940,7 +948,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.6.5;
+				MARKETING_VERSION = 2.6.6;
 				PRODUCT_BUNDLE_IDENTIFIER = com.son3ra1n.andromeda;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;

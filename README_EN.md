@@ -10,7 +10,7 @@
 [![iOS](https://img.shields.io/badge/iOS-15.0%2B-indigo.svg?style=for-the-badge&logo=apple)](https://github.com/iBobbySun/Andromeda)
 [![TrollStore](https://img.shields.io/badge/Requires-TrollStore-purple.svg?style=for-the-badge)](https://github.com/opa334/TrollStore)
 [![License](https://img.shields.io/badge/License-GPL--3.0-blue.svg?style=for-the-badge)](LICENSE.md)
-[![Version](https://img.shields.io/badge/Version-2.6.5-green.svg?style=for-the-badge)](https://github.com/iBobbySun/Andromeda/releases)
+[![Version](https://img.shields.io/badge/Version-2.6.6-green.svg?style=for-the-badge)](https://github.com/iBobbySun/Andromeda/releases)
 
 **Andromeda** is a powerful, modern iOS utility app featuring location simulation, route navigation, system cleaning, daemon management, and much more — all wrapped in a glassmorphism UI.
 
@@ -18,14 +18,19 @@
 
 ---
 
-## 🆕 What's New in v2.6.5
+## 🆕 What's New in v2.6.6
 
 For full release notes, see [CHANGELOG.md](CHANGELOG.md).
 
-- **🔀 Unified Saved Routes Management Across Navigation Picker & Favorites**: The **Saved Routes** picker inside **Andromeda Navigation** now shares `SavedRoutesListView` and `EditRouteSheet` with the main **Favorites → Routes** tab, supporting **Sort / Done** drag reordering, swipe-to-**Edit** (with route recalculation) / **Delete**, long-press context menu, and consistent travel-mode cards while keeping one-tap loading into the navigation panel (iOS 15+ compatible).
+- **⏰ Scheduled Location (LaunchDaemon)**: Added a Scheduled Location quick-menu entry that switches or stops the simulated location at a fixed time — once / daily / weekly with multi-weekday selection. Tasks run through a resident launchd daemon, so they **keep working after the app is swiped away**; edits hot-reload within 5 seconds without reinstalling.
+- **🛡️ RootHide / jailbreak support**: Resolves the real hidden jbroot (`.jbroot-*`) and uses its launchctl to install the daemon; app and daemon share tasks/state through the App Group container, verified on iOS 15.4 Dopamine (RootHide) + TrollStore.
+- **🔍 Diagnostics & test**: Scheduled Location shows daemon state, heartbeat, last result, log view/copy and Test Daemon Now, and catches up missed tasks within 12 hours when the app opens.
 
 <details>
-<summary>Previous highlights in v2.6.4 / v2.6.3 / v2.6.2 / v2.6.0 (On-Map Route Controls / Sort / Markers / Start-Stop / China CRS Fix)</summary>
+<summary>Previous highlights in v2.6.5 / v2.6.4 / v2.6.3 / v2.6.2 / v2.6.0 (Scheduled Location / On-Map Route Controls / Sort / Markers / Start-Stop / China CRS Fix)</summary>
+
+- **v2.6.5**:
+  - **🔀 Unified Saved Routes Management Across Navigation Picker & Favorites**: The **Saved Routes** picker inside **Andromeda Navigation** now shares `SavedRoutesListView` and `EditRouteSheet` with the main **Favorites → Routes** tab, supporting **Sort / Done** drag reordering, swipe-to-**Edit** (with route recalculation) / **Delete**, long-press context menu, and consistent travel-mode cards while keeping one-tap loading into the navigation panel (iOS 15+ compatible).
 
 - **v2.6.4**:
   - **🛣️ On-Map Route Start / Pause / Stop Controls**: Added bottom-left **Start Route** / **Pause & Resume** / **Stop Route** capsules with live progress percentage directly on the map; stopping a route now keeps the polyline and endpoint pins so you can restart anytime until you tap **Clear Route**.
@@ -61,6 +66,7 @@ For full release notes, see [CHANGELOG.md](CHANGELOG.md).
 - **📱 App Profiles** — Custom location presets per app (with coordinate conversion)
 - **🎛️ Quick Menu** — Sidebar for instant tool access
 - **⏱️ Auto-Stop Timer** — Automatically turn off LocSim (15m to 2h)
+- **⏰ Scheduled Location** — Switch or stop the simulated location at a set time (once / daily / weekly), even after the app is swiped away
 
 ### 🧹 Cleaner & Analyzer
 - **📊 Storage Dashboard** — Interactive donut chart for storage breakdown
@@ -119,7 +125,7 @@ For full release notes, see [CHANGELOG.md](CHANGELOG.md).
 
 ### Steps
 
-1. Download the latest `Andromeda_v2.6.5.tipa` from the [**Releases**](https://github.com/iBobbySun/Andromeda/releases) page.
+1. Download the latest `Andromeda_v2.6.6.tipa` from the [**Releases**](https://github.com/iBobbySun/Andromeda/releases) page.
 2. Open **TrollStore** on your iPhone.
 3. Tap **+** and select the downloaded `.tipa` file.
 4. Tap **Install**.

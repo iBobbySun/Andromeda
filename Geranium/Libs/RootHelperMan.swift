@@ -51,4 +51,29 @@ class RootHelper {
         let code = spawnRoot(rootHelperPath, ["", "", ""], nil, nil)
         return String(code)
     }
+
+    // MARK: - Scheduled-location LaunchDaemon
+
+    static func installScheduleDaemon(helperPath: String, plistPath: String, label: String) -> Int {
+        return Int(spawnRoot(rootHelperPath, ["installdaemon", helperPath, plistPath, label], nil, nil))
+    }
+
+    static func uninstallScheduleDaemon(label: String) -> Int {
+        return Int(spawnRoot(rootHelperPath, ["uninstalldaemon", label], nil, nil))
+    }
+
+    static func installScheduleFile(source: String, destination: String) -> Int {
+        return Int(spawnRoot(rootHelperPath, ["installschedules", source, destination], nil, nil))
+    }
+
+    static func seedScheduledTask(id: String, timestamp: String) -> Int {
+        return Int(spawnRoot(rootHelperPath, ["seedtask", id, timestamp], nil, nil))
+    }
+
+    static func setSimulatedLocationFromDaemon(latitude: Double, longitude: Double, altitude: Double) -> Int {
+        let lat = String(format: "%.6f", latitude)
+        let lon = String(format: "%.6f", longitude)
+        let alt = String(format: "%.1f", altitude)
+        return Int(spawnRoot(rootHelperPath, ["setlocation", lat, lon, alt], nil, nil))
+    }
 }

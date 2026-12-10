@@ -10,7 +10,7 @@
 [![iOS](https://img.shields.io/badge/iOS-15.0%2B-indigo.svg?style=for-the-badge&logo=apple)](https://github.com/iBobbySun/Andromeda)
 [![TrollStore](https://img.shields.io/badge/Requires-TrollStore-purple.svg?style=for-the-badge)](https://github.com/opa334/TrollStore)
 [![License](https://img.shields.io/badge/License-GPL--3.0-blue.svg?style=for-the-badge)](LICENSE.md)
-[![Version](https://img.shields.io/badge/Version-2.6.5-green.svg?style=for-the-badge)](https://github.com/iBobbySun/Andromeda/releases)
+[![Version](https://img.shields.io/badge/Version-2.6.6-green.svg?style=for-the-badge)](https://github.com/iBobbySun/Andromeda/releases)
 
 **Andromeda** 是一款面向巨魔（TrollStore）设备的现代 iOS 实用工具，集成了高精度定位模拟、路线导航回放、系统垃圾清理与后台守护进程管理等功能。
 
@@ -18,14 +18,19 @@
 
 ---
 
-## 🆕 v2.6.5 更新内容
+## 🆕 v2.6.6 更新内容
 
 完整更新日志请查看 [CHANGELOG.md](CHANGELOG.md)。
 
-- **🔀 统一「模拟导航 → 已收藏路线」与「收藏夹 → 路线」管理能力**：模拟导航右上角「收藏」弹窗现已与收藏夹路线页共用列表与编辑页，完整支持 **「排序 / 完成」拖拽排序**、**左滑编辑（含重算轨迹）/ 删除**、**长按菜单** 以及统一的出行方式卡片展示，并保留点击直接载入导航面板的习惯（兼容 iOS 15+）。
+- **⏰ 定时定位（LaunchDaemon）**：新增「定时定位」快捷入口，可按指定时间自动切换定位或停止模拟，支持一次 / 每天 / 每周与多选星期；任务由系统 launchd 常驻守护进程执行，**划掉 App 后仍然生效**，修改任务后 5 秒内热更新，无需重装。
+- **🛡️ RootHide / 越狱环境适配**：自动解析 RootHide 隐藏的真实 jbroot（`.jbroot-*`）并调用其 launchctl 安装守护进程；App 与 daemon 通过 App Group 共享任务与状态，已在 iOS 15.4 Dopamine (RootHide) + TrollStore 上验证。
+- **🔍 诊断与测试**：定时定位页内置守护进程状态、心跳检测、最近执行结果、日志查看/复制与「立即测试守护进程」，并在 App 打开时补执行 12 小时内错过的任务。
 
 <details>
-<summary>查看 v2.6.4 / v2.6.3 / v2.6.2 / v2.6.0 主要特性（路线控制 / 排序 / 起终点标记 / 快捷启停 / 坐标系纠偏）</summary>
+<summary>查看 v2.6.5 / v2.6.4 / v2.6.3 / v2.6.2 / v2.6.0 主要特性（定时定位 / 路线控制 / 排序 / 起终点标记 / 快捷启停 / 坐标系纠偏）</summary>
+
+- **v2.6.5**：
+  - **🔀 统一「模拟导航 → 已收藏路线」与「收藏夹 → 路线」管理能力**：模拟导航右上角「收藏」弹窗现已与收藏夹路线页共用列表与编辑页，完整支持 **「排序 / 完成」拖拽排序**、**左滑编辑（含重算轨迹）/ 删除**、**长按菜单** 以及统一的出行方式卡片展示，并保留点击直接载入导航面板的习惯（兼容 iOS 15+）。
 
 - **v2.6.4**：
   - **🛣️ 地图直接控制路线启停**：地图左下角新增 **「启动路线 / 暂停继续 / 停止路线」** 与实时进度胶囊；点击停止路线后会保留路线与起终点标记，可随时再次一键启动，仅「清除路线」才会清空轨迹。
@@ -61,6 +66,7 @@
 - **📱 App 独立定位配置** — 按应用预设不同虚拟位置（支持坐标纠偏转换）
 - **🎛️ 快捷侧边菜单** — 地图界面一键呼出常用工具
 - **⏱️ 定时自动停止** — 支持 15 分钟至 2 小时自动停止定位模拟
+- **⏰ 定时定位** — 指定时间自动切换或停止模拟，支持一次 / 每天 / 每周，App 划掉后仍由 launchd 执行
 
 ### 🧹 系统清理与存储分析
 - **📊 存储空间看板** — 可视化环形图表展示各类存储占用
@@ -119,7 +125,7 @@
 
 ### 安装步骤
 
-1. 前往 [**Releases**](https://github.com/iBobbySun/Andromeda/releases) 页面下载最新的 `Andromeda_v2.6.5.tipa`。
+1. 前往 [**Releases**](https://github.com/iBobbySun/Andromeda/releases) 页面下载最新的 `Andromeda_v2.6.6.tipa`。
 2. 在 iPhone 上打开 **TrollStore**。
 3. 点击右上角 **+** 号并选择下载好的 `.tipa` 文件。
 4. 点击 **Install** 完成安装。

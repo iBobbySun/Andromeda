@@ -2,6 +2,25 @@
 
 All notable changes to this fork of **Andromeda** are documented in this file.
 
+## [v2.6.6] - 2026-12-10
+
+### ✨ Added & Enhanced
+
+- **⏰ 定时定位（LaunchDaemon）**
+  - 地图快捷菜单新增「定时定位」入口：支持 **一次 / 每天 / 每周（多选星期）**，动作可选 **修改定位 / 停止模拟**，支持搜索地点、手动经纬度（WGS-84 / GCJ-02 / BD-09）、当前模拟位置与收藏夹选点。
+  - 任务由系统 **launchd 常驻守护进程** 执行：App 划掉、后台挂起后仍会按时生效；任务列表显示下次触发、守护进程状态与上次执行结果。
+  - App 只负责写入 App Group 共享任务文件，daemon 每 5 秒轮询热更新，**修改任务无需重装守护进程**；修复轮询提前 2 分钟触发的精度问题，任务严格到点执行。
+
+- **🛡️ RootHide / 越狱环境适配**
+  - helper 自动解析 RootHide 隐藏的真实 jbroot（`.jbroot-*`），使用其 `bin/launchctl` 安装/重载 LaunchDaemon，不再被 `/var/jb -> /` 的只读掩码误导。
+  - App 与 daemon 通过 App Group 容器共享 `schedules.json`、`schedule-state.json`、日志与心跳，兼容 RootHide 下 App/越狱两套命名空间；已在 iOS 15.4 Dopamine (RootHide) + TrollStore 真机验证。
+  - helper 增加「安装 / 卸载 / 触发 / 测试 / 状态种子 / 写入任务」等动作，支持 `.jbroot-*` 路径、设备端 ldid 签名与 launchctl 直连（RootHide 无 `/bin/sh`）。
+
+- **🔍 诊断、补执行与本地化**
+  - 定时定位页内置守护进程状态、心跳检测、最近执行结果、日志查看/复制与「立即测试守护进程」。
+  - App 打开/回前台时自动补执行 12 小时内错过的任务；前台路线回放期间通过心跳让 daemon 主动让位，避免位置互相覆盖。
+  - 新增定时定位相关简中/英文文案，并在 README/README_EN 与版本号同步至 v2.6.6。
+
 ## [v2.6.5] - 2026-12-09
 
 ### ✨ Added & Enhanced
