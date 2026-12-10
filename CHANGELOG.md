@@ -2,6 +2,13 @@
 
 All notable changes to this fork of **Andromeda** are documented in this file.
 
+## [v2.6.7] - 2026-12-10
+
+### 🧹 仓库维护
+
+- **RootHelper 源码内联**：`RootHelper` 由 git submodule 改为主仓库普通目录，克隆或下载 ZIP 即包含完整源码，不再需要 `--recursive`；移除 `.gitmodules` 与子模块指针提交。
+- 版本号同步至 v2.6.7；功能与 v2.6.6 一致。
+
 ## [v2.6.6] - 2026-12-10
 
 ### ✨ Added & Enhanced

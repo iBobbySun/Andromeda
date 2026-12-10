@@ -10,7 +10,7 @@
 [![iOS](https://img.shields.io/badge/iOS-15.0%2B-indigo.svg?style=for-the-badge&logo=apple)](https://github.com/iBobbySun/Andromeda)
 [![TrollStore](https://img.shields.io/badge/Requires-TrollStore-purple.svg?style=for-the-badge)](https://github.com/opa334/TrollStore)
 [![License](https://img.shields.io/badge/License-GPL--3.0-blue.svg?style=for-the-badge)](LICENSE.md)
-[![Version](https://img.shields.io/badge/Version-2.6.6-green.svg?style=for-the-badge)](https://github.com/iBobbySun/Andromeda/releases)
+[![Version](https://img.shields.io/badge/Version-2.6.7-green.svg?style=for-the-badge)](https://github.com/iBobbySun/Andromeda/releases)
 
 **Andromeda** is a powerful, modern iOS utility app featuring location simulation, route navigation, system cleaning, daemon management, and much more — all wrapped in a glassmorphism UI.
 
@@ -18,9 +18,13 @@
 
 ---
 
-## 🆕 What's New in v2.6.6
+## 🆕 What's New in v2.6.7 (same features as v2.6.6)
 
 For full release notes, see [CHANGELOG.md](CHANGELOG.md).
+
+- **🧹 Repository maintenance**: RootHelper source is now vendored directly into the main repository (no git submodule); cloning or downloading the ZIP includes the full source. Features are unchanged from v2.6.6.
+
+The features below were introduced in v2.6.6 and remain available in v2.6.7:
 
 - **⏰ Scheduled Location (LaunchDaemon)**: Added a Scheduled Location quick-menu entry that switches or stops the simulated location at a fixed time — once / daily / weekly with multi-weekday selection. Tasks run through a resident launchd daemon, so they **keep working after the app is swiped away**; edits hot-reload within 5 seconds without reinstalling.
 - **🛡️ RootHide / jailbreak support**: Resolves the real hidden jbroot (`.jbroot-*`) and uses its launchctl to install the daemon; app and daemon share tasks/state through the App Group container, verified on iOS 15.4 Dopamine (RootHide) + TrollStore.
@@ -125,7 +129,7 @@ For full release notes, see [CHANGELOG.md](CHANGELOG.md).
 
 ### Steps
 
-1. Download the latest `Andromeda_v2.6.6.tipa` from the [**Releases**](https://github.com/iBobbySun/Andromeda/releases) page.
+1. Download the latest `Andromeda_v2.6.7.tipa` from the [**Releases**](https://github.com/iBobbySun/Andromeda/releases) page.
 2. Open **TrollStore** on your iPhone.
 3. Tap **+** and select the downloaded `.tipa` file.
 4. Tap **Install**.

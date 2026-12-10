@@ -10,7 +10,7 @@
 [![iOS](https://img.shields.io/badge/iOS-15.0%2B-indigo.svg?style=for-the-badge&logo=apple)](https://github.com/iBobbySun/Andromeda)
 [![TrollStore](https://img.shields.io/badge/Requires-TrollStore-purple.svg?style=for-the-badge)](https://github.com/opa334/TrollStore)
 [![License](https://img.shields.io/badge/License-GPL--3.0-blue.svg?style=for-the-badge)](LICENSE.md)
-[![Version](https://img.shields.io/badge/Version-2.6.6-green.svg?style=for-the-badge)](https://github.com/iBobbySun/Andromeda/releases)
+[![Version](https://img.shields.io/badge/Version-2.6.7-green.svg?style=for-the-badge)](https://github.com/iBobbySun/Andromeda/releases)
 
 **Andromeda** 是一款面向巨魔（TrollStore）设备的现代 iOS 实用工具，集成了高精度定位模拟、路线导航回放、系统垃圾清理与后台守护进程管理等功能。
 
@@ -18,9 +18,13 @@
 
 ---
 
-## 🆕 v2.6.6 更新内容
+## 🆕 v2.6.7 更新内容（功能同 v2.6.6）
 
 完整更新日志请查看 [CHANGELOG.md](CHANGELOG.md)。
+
+- **🧹 仓库维护**：RootHelper 源码已内联进主仓库（不再使用 git submodule），克隆或下载 ZIP 即可获得完整源码；功能与 v2.6.6 一致。
+
+以下为 v2.6.6 引入、v2.6.7 继续提供的功能：
 
 - **⏰ 定时定位（LaunchDaemon）**：新增「定时定位」快捷入口，可按指定时间自动切换定位或停止模拟，支持一次 / 每天 / 每周与多选星期；任务由系统 launchd 常驻守护进程执行，**划掉 App 后仍然生效**，修改任务后 5 秒内热更新，无需重装。
 - **🛡️ RootHide / 越狱环境适配**：自动解析 RootHide 隐藏的真实 jbroot（`.jbroot-*`）并调用其 launchctl 安装守护进程；App 与 daemon 通过 App Group 共享任务与状态，已在 iOS 15.4 Dopamine (RootHide) + TrollStore 上验证。
@@ -125,7 +129,7 @@
 
 ### 安装步骤
 
-1. 前往 [**Releases**](https://github.com/iBobbySun/Andromeda/releases) 页面下载最新的 `Andromeda_v2.6.6.tipa`。
+1. 前往 [**Releases**](https://github.com/iBobbySun/Andromeda/releases) 页面下载最新的 `Andromeda_v2.6.7.tipa`。
 2. 在 iPhone 上打开 **TrollStore**。
 3. 点击右上角 **+** 号并选择下载好的 `.tipa` 文件。
 4. 点击 **Install** 完成安装。
