@@ -84,6 +84,12 @@
 
 ---
 
+## 📖 使用手册
+
+完整的功能说明、操作步骤、坐标系说明与故障排查请见 [docs/USER_GUIDE.md](docs/USER_GUIDE.md)。
+
+---
+
 ## 🎥 演示视频
 
 <div align="center">

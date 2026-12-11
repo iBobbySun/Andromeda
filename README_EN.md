@@ -84,6 +84,12 @@ The features below were introduced in v2.6.6 and remain available in v2.6.7:
 
 ---
 
+## 📖 User Guide
+
+See [docs/USER_GUIDE.md](docs/USER_GUIDE.md) for the complete user guide (Simplified Chinese), including setup, feature walkthroughs, coordinate systems, and troubleshooting.
+
+---
+
 ## 🎥 Demo Video
 
 <div align="center">
