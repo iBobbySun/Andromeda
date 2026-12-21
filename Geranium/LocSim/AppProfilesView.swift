@@ -8,6 +8,7 @@
 import SwiftUI
 import CoreLocation
 import AlertKit
+import AndromedaCore
 
 struct AppProfile: Codable, Identifiable {
     var id = UUID()

@@ -7,6 +7,7 @@
 
 import SwiftUI
 import AlertKit
+import AndromedaCore
 
 struct SettingsView: View {
     @State var defaultTab = AppSettings().defaultTab

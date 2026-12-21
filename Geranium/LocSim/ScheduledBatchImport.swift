@@ -9,6 +9,7 @@
 import Foundation
 import CoreLocation
 import MapKit
+import AndromedaCore
 
 // MARK: - Models
 
@@ -1019,8 +1020,8 @@ final class ScheduledBatchRouteCalculator {
             let startWgs = CLLocationCoordinate2D(latitude: startLat, longitude: startLon)
             let endWgs = CLLocationCoordinate2D(latitude: endLat, longitude: endLon)
             let request = MKDirections.Request()
-            request.source = MKMapItem(placemark: MKPlacemark(coordinate: CoordTransform.wgs84ToMap(startWgs)))
-            request.destination = MKMapItem(placemark: MKPlacemark(coordinate: CoordTransform.wgs84ToMap(endWgs)))
+            request.source = MKMapItem(placemark: MKPlacemark(coordinate: CoordTransform.wgs84ToMap(startWgs, mode: .current)))
+            request.destination = MKMapItem(placemark: MKPlacemark(coordinate: CoordTransform.wgs84ToMap(endWgs, mode: .current)))
             request.transportType = task.resolvedTravelMode.transportType
             request.requestsAlternateRoutes = false
 
@@ -1041,7 +1042,7 @@ final class ScheduledBatchRouteCalculator {
                         let count = route.polyline.pointCount
                         var mapCoords = [CLLocationCoordinate2D](repeating: CLLocationCoordinate2D(), count: count)
                         route.polyline.getCoordinates(&mapCoords, range: NSRange(location: 0, length: count))
-                        let wgsCoords = mapCoords.map { CoordTransform.mapToWgs84($0) }
+                        let wgsCoords = mapCoords.map { CoordTransform.mapToWgs84($0, mode: .current) }
                         if wgsCoords.count >= 2 {
                             updated[itemIndex].routeCoordinates = wgsCoords
                             updated[itemIndex].routeCalculated = true

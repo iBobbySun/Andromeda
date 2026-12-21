@@ -9,6 +9,7 @@ import CoreLocation
 import MapKit
 import Combine
 import AlertKit
+import AndromedaCore
 
 struct LocSimView: View {
     @StateObject private var appSettings = AppSettings()
@@ -105,7 +106,7 @@ struct LocSimView: View {
         if let active = scheduleManager.daemonStatus?.activeRoute,
            let lat = active.currentLatitude,
            let lon = active.currentLongitude {
-            return CoordTransform.wgs84ToMap(CLLocationCoordinate2D(latitude: lat, longitude: lon))
+            return CoordTransform.wgs84ToMap(CLLocationCoordinate2D(latitude: lat, longitude: lon), mode: .current)
         }
         return nil
     }
@@ -545,7 +546,7 @@ struct LocSimView: View {
 
     /// Entry point for Apple MapKit coordinates (tap / MKLocalSearch), converting GCJ-02 -> WGS-84 in Mainland China.
     private func startSimulationFromMap(at mapCoordinate: CLLocationCoordinate2D, altitude: Double) {
-        let wgsCoordinate = CoordTransform.mapToWgs84(mapCoordinate)
+        let wgsCoordinate = CoordTransform.mapToWgs84(mapCoordinate, mode: .current)
         startSimulation(wgs84Coordinate: wgsCoordinate, altitude: altitude, moveMap: false)
     }
 
@@ -559,7 +560,7 @@ struct LocSimView: View {
         self.hasActiveLocation = true
 
         if moveMap {
-            let displayCoord = CoordTransform.wgs84ToMap(wgs84Coordinate)
+            let displayCoord = CoordTransform.wgs84ToMap(wgs84Coordinate, mode: .current)
             self.mapRegion = MKCoordinateRegion(
                 center: displayCoord,
                 span: MKCoordinateSpan(latitudeDelta: 0.01, longitudeDelta: 0.01)
@@ -955,7 +956,7 @@ struct LocSimView: View {
         let wgsCoords = scheduleManager.loadRouteCoordinates(for: uuid)
         guard wgsCoords.count >= 2 else { return }
 
-        var mapCoords = wgsCoords.map { CoordTransform.wgs84ToMap($0) }
+        var mapCoords = wgsCoords.map { CoordTransform.wgs84ToMap($0, mode: .current) }
         let polyline = MKPolyline(coordinates: &mapCoords, count: mapCoords.count)
         cachedScheduledRouteTaskID = active.taskID
         cachedScheduledRoutePolyline = polyline
@@ -999,13 +1000,13 @@ struct LocSimView: View {
             if let lastSim = simState.lastSimulatedLocation?.coordinate,
                CLLocationCoordinate2DIsValid(lastSim),
                (lastSim.latitude != 0 || lastSim.longitude != 0) {
-                mapRegion = MKCoordinateRegion(center: CoordTransform.wgs84ToMap(lastSim), span: span)
+                mapRegion = MKCoordinateRegion(center: CoordTransform.wgs84ToMap(lastSim, mode: .current), span: span)
                 return
             }
             if let daemonCoord = scheduleManager.lastDaemonSimulatedCoordinate,
                CLLocationCoordinate2DIsValid(daemonCoord),
                (daemonCoord.latitude != 0 || daemonCoord.longitude != 0) {
-                mapRegion = MKCoordinateRegion(center: CoordTransform.wgs84ToMap(daemonCoord), span: span)
+                mapRegion = MKCoordinateRegion(center: CoordTransform.wgs84ToMap(daemonCoord, mode: .current), span: span)
                 return
             }
             if let cachedReal = lastRealMapCoordinate {
@@ -1026,7 +1027,7 @@ struct LocSimView: View {
         if let wgs = locationManager.location?.coordinate,
            CLLocationCoordinate2DIsValid(wgs),
            (wgs.latitude != 0 || wgs.longitude != 0) {
-            let mapCoord = CoordTransform.wgs84ToMap(wgs)
+            let mapCoord = CoordTransform.wgs84ToMap(wgs, mode: .current)
             lastRealMapCoordinate = mapCoord
             persistRealMapCoordinate(mapCoord)
             mapRegion = MKCoordinateRegion(center: mapCoord, span: span)
