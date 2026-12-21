@@ -25,38 +25,56 @@ enum CleanerPaths {
     static let photoOther = "/var/mobile/Media/PhotoData/Thumbnails/V2/DCIM"
     static let OTAPath = "/var/MobileSoftwareUpdate/MobileAsset/AssetsV2/com_apple_MobileAsset_SoftwareUpdate/"
 
-    /// Resolved once per process, like the previous top-level globals.
-    static let catalog: CleanerPathCatalog = {
+    static let generalCachePaths: [String] = [
+        logCachesPath,
+        logmobileCachesPath,
+        phototmpCachePath,
+        logsCachesPath,
+        globalCachesPath,
+        mailmessdat,
+        mailattach,
+        deletedVideos,
+        deletedPhotos,
+        photoOther,
+    ]
+    static let otaCachePaths: [String] = [OTAPath]
+
+    static let safariCachePaths: [String] = {
         let safariBundleDir = getBundleDir(bundleID: "com.apple.mobilesafari")
-        let safariCachePath = "\(safariBundleDir)Library/Caches/"
-        let safariImgCachePath = "\(safariBundleDir)Library/Image Cache/"
-        return CleanerPathCatalog(
-            safariCachePaths: [
-                removeFilePrefix(safariCachePath),
-                removeFilePrefix(safariImgCachePath),
-            ],
-            generalCachePaths: [
-                logCachesPath,
-                logmobileCachesPath,
-                phototmpCachePath,
-                logsCachesPath,
-                globalCachesPath,
-                mailmessdat,
-                mailattach,
-                deletedVideos,
-                deletedPhotos,
-                photoOther,
-            ],
-            temporaryDirectoryPath: tmpCachesPath,
-            otaCachePaths: [OTAPath],
-            leftoverCachePaths: [
-                removeFilePrefix("\(getBundleDir(bundleID: "com.google.ios.youtube"))Documents/Carida_Files/"),
-                removeFilePrefix("\(getBundleDir(bundleID: "com.zhiliaoapp.musically"))/Documents/drafts/"),
-                removeFilePrefix("\(getBundleDir(bundleID: "com.atebits.Tweetie2"))/Caches/"),
-                removeFilePrefix("\(getBundleDir(bundleID: "com.spotify.client"))/Caches/"),
-            ]
-        )
+        return [
+            removeFilePrefix("\(safariBundleDir)Library/Caches/"),
+            removeFilePrefix("\(safariBundleDir)Library/Image Cache/"),
+        ]
     }()
+
+    static let leftoverCachePaths: [String] = [
+        removeFilePrefix("\(getBundleDir(bundleID: "com.google.ios.youtube"))Documents/Carida_Files/"),
+        removeFilePrefix("\(getBundleDir(bundleID: "com.zhiliaoapp.musically"))/Documents/drafts/"),
+        removeFilePrefix("\(getBundleDir(bundleID: "com.atebits.Tweetie2"))/Caches/"),
+        removeFilePrefix("\(getBundleDir(bundleID: "com.spotify.client"))/Caches/"),
+    ]
+
+    /// Builds a catalog that only scans container directories for selected categories.
+    static func catalog(for selection: CleanerSelection) -> CleanerPathCatalog {
+        CleanerPathCatalog(
+            safariCachePaths: selection.safari ? safariCachePaths : [],
+            generalCachePaths: generalCachePaths,
+            temporaryDirectoryPath: tmpCachesPath,
+            otaCachePaths: otaCachePaths,
+            leftoverCachePaths: selection.leftoverCaches ? leftoverCachePaths : []
+        )
+    }
+
+    /// Full catalog covering all categories.
+    static var catalog: CleanerPathCatalog {
+        CleanerPathCatalog(
+            safariCachePaths: safariCachePaths,
+            generalCachePaths: generalCachePaths,
+            temporaryDirectoryPath: tmpCachesPath,
+            otaCachePaths: otaCachePaths,
+            leftoverCachePaths: leftoverCachePaths
+        )
+    }
 }
 
 /// UserDefaults-backed storage for the custom paths list (the "savedPaths"
@@ -130,8 +148,7 @@ func calculateDirectorySizeAsync(url: URL, completion: @escaping (Double) -> Voi
 
 func getSizeForGeneralCaches(completion: @escaping (Double) -> Void) {
     var globalCacheSize: Double = 0
-    let catalog = CleanerPaths.catalog
-    let paths = catalog.generalCachePaths + [catalog.temporaryDirectoryPath]
+    let paths = CleanerPaths.generalCachePaths + [CleanerPaths.tmpCachesPath]
 
     var remainingPaths = paths.count
     guard remainingPaths > 0 else {
@@ -152,7 +169,7 @@ func getSizeForGeneralCaches(completion: @escaping (Double) -> Void) {
 }
 
 func getSizeForSafariCaches(completion: @escaping (Double) -> Void) {
-    let paths = CleanerPaths.catalog.safariCachePaths
+    let paths = CleanerPaths.safariCachePaths
     guard paths.count >= 2 else {
         completion(0)
         return
@@ -168,7 +185,7 @@ func getSizeForSafariCaches(completion: @escaping (Double) -> Void) {
 }
 
 func getSizeForOTA(completion: @escaping (Double) -> Void) {
-    guard let path = CleanerPaths.catalog.otaCachePaths.first else {
+    guard let path = CleanerPaths.otaCachePaths.first else {
         completion(0)
         return
     }
@@ -179,7 +196,7 @@ func getSizeForOTA(completion: @escaping (Double) -> Void) {
 
 func getSizeForAppLeftover(completion: @escaping (Double) -> Void) {
     var leftOverCacheSize: Double = 0
-    let paths = CleanerPaths.catalog.leftoverCachePaths
+    let paths = CleanerPaths.leftoverCachePaths
     var remainingPaths = paths.count
     guard remainingPaths > 0 else {
         completion(0)

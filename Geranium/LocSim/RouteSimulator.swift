@@ -216,7 +216,7 @@ class RouteSimulator: NSObject, ObservableObject {
             name: name,
             sourceType: .appleMaps,
             mode: mode,
-            speedMult: min(max(speedMult, 0.1), 10.0)
+            speedMult: SpeedModel.clampedMultiplier(speedMult)
         )
     }
 

@@ -86,6 +86,7 @@ struct RouteSimSheet: View {
                             model: startPlace,
                             onPickFavorite: { activeSheet = .favoriteLocation(.start) }
                         )
+                        .textFieldStyle(.roundedBorder)
                         .padding(12)
                         .background(.ultraThinMaterial)
                         .cornerRadius(16)
@@ -104,6 +105,7 @@ struct RouteSimSheet: View {
                             model: endPlace,
                             onPickFavorite: { activeSheet = .favoriteLocation(.end) }
                         )
+                        .textFieldStyle(.roundedBorder)
                         .padding(12)
                         .background(.ultraThinMaterial)
                         .cornerRadius(16)
@@ -304,7 +306,7 @@ struct RouteSimSheet: View {
                 if routeSimulator.hasLoadedRoute {
                     routeReady = true
                     selectedMode = routeSimulator.travelMode
-                    speedMultiplier = min(max(routeSimulator.speedMultiplier, 0.1), 10.0)
+                    speedMultiplier = SpeedModel.clampedMultiplier(routeSimulator.speedMultiplier)
                 }
             }
             .toolbar {
@@ -380,7 +382,7 @@ struct RouteSimSheet: View {
                         onPickRoute: { saved in
                             routeSimulator.loadSavedRoute(saved)
                             selectedMode = saved.resolvedTravelMode
-                            speedMultiplier = min(max(saved.speedMultiplier, 0.1), 10.0)
+                            speedMultiplier = SpeedModel.clampedMultiplier(saved.speedMultiplier)
                             suppressRouteInvalidation = true
                             if let first = saved.coordinates.first {
                                 startPlace.select(coordinate: first.clCoordinate, name: saved.startName)
@@ -532,7 +534,7 @@ struct RouteSimSheet: View {
                     speedMult: active.speedMultiplier
                 )
                 selectedMode = active.resolvedTravelMode
-                speedMultiplier = min(max(active.speedMultiplier, 0.1), 10.0)
+                speedMultiplier = SpeedModel.clampedMultiplier(active.speedMultiplier)
                 routeReady = true
             }
         }

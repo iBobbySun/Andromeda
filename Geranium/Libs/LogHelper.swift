@@ -17,15 +17,17 @@ func sendLog(_ logMessage: String, isAnalystic: Bool = false) {
         // Server source code : https://github.com/c22dev/GeraniumServer/tree/python-rewrite
         // If you find a way to do something you're not supposed too on this server, pls contact me @c22dev on Discord
         let url = URL(string: "https://c22server.pythonanywhere.com/")!
-        let responseString = ""
         var message = ""
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
+        let deviceName = getDeviceCode() ?? "iOS"
+        let osVersion = ProcessInfo.processInfo.operatingSystemVersionString
+        let appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] ?? "unknown"
         if isAnalystic {
-            message =  "--Analytic--\nDevice \(getDeviceCode() ?? "\(UIDevice.current.model)unknown")\nVersion \( UIDevice.current.systemVersion)\nApp Version \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] ?? "unknown")\nTrollStore \(!checkSandbox())\n\nLog\n\(logMessage)"
+            message = "--Analytic--\nDevice \(deviceName)\nVersion \(osVersion)\nApp Version \(appVersion)\nTrollStore \(!checkSandbox())\n\nLog\n\(logMessage)"
         }
         else {
-            message =  "--Log--\nUUID \(usrUUID)\nDevice \(getDeviceCode() ?? "\(UIDevice.current.model)unknown")\nVersion \( UIDevice.current.systemVersion)\nApp Version \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] ?? "unknown")\nTrollStore \(!checkSandbox())\n\nLog\n\(logMessage)"
+            message = "--Log--\nUUID \(usrUUID)\nDevice \(deviceName)\nVersion \(osVersion)\nApp Version \(appVersion)\nTrollStore \(!checkSandbox())\n\nLog\n\(logMessage)"
         }
         let postData = message.data(using: .utf8)
         

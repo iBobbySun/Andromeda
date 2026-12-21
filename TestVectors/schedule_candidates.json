@@ -153,6 +153,38 @@
       "year": 2026,
       "month": 3,
       "day": 11
+    },
+    {
+      "name": "daily_leap_year_mar1_before_fire_falls_back_to_feb29",
+      "repeat": "daily",
+      "hour": 9,
+      "minute": 0,
+      "weekdays": [],
+      "now": "2024-03-01T08:00:00+08:00",
+      "expected": "2024-02-29T09:00:00+08:00"
+    },
+    {
+      "name": "once_leap_day_2024_exact",
+      "repeat": "once",
+      "hour": 12,
+      "minute": 30,
+      "weekdays": [],
+      "now": "2024-02-29T12:30:00+08:00",
+      "expected": "2024-02-29T12:30:00+08:00",
+      "year": 2024,
+      "month": 2,
+      "day": 29
+    },
+    {
+      "name": "weekly_same_weekday_before_fire_uses_7_days_ago",
+      "repeat": "weekly",
+      "hour": 10,
+      "minute": 0,
+      "weekdays": [
+        3
+      ],
+      "now": "2026-03-10T09:30:00+08:00",
+      "expected": "2026-03-03T10:00:00+08:00"
     }
   ]
 }

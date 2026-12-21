@@ -52,13 +52,22 @@
         "latitude": 39.9,
         "longitude": 116.4
       }
+    ],
+    "empty": [],
+    "single_point": [
+      {
+        "latitude": 39.9,
+        "longitude": 116.4
+      }
     ]
   },
   "routeTotals": {
     "two_point_segment": 1401.4339446825825,
     "multi_point_polyline": 4611.492498979242,
     "short_segment": 15.136486575964655,
-    "zero_length": 0.0
+    "zero_length": 0.0,
+    "empty": 0.0,
+    "single_point": 0.0
   },
   "cases": [
     {
@@ -236,9 +245,37 @@
         "progress": 1.0,
         "finished": true
       }
+    },
+    {
+      "name": "empty_route_returns_origin_finished",
+      "route": "empty",
+      "targetDistance": 10.0,
+      "expected": {
+        "latitude": 0.0,
+        "longitude": 0.0,
+        "progress": 1.0,
+        "finished": true
+      }
+    },
+    {
+      "name": "single_point_route_returns_origin_finished",
+      "route": "single_point",
+      "targetDistance": 0.0,
+      "expected": {
+        "latitude": 0.0,
+        "longitude": 0.0,
+        "progress": 1.0,
+        "finished": true
+      }
     }
   ],
   "speedCases": [
+    {
+      "mode": "Walking",
+      "multiplier": 0.0,
+      "expectedBaseSpeed": 1.3888888888888888,
+      "expectedEffectiveSpeed": 0.1
+    },
     {
       "mode": "Walking",
       "multiplier": 0.1,
@@ -265,6 +302,12 @@
     },
     {
       "mode": "Cycling",
+      "multiplier": -1.0,
+      "expectedBaseSpeed": 5.555555555555555,
+      "expectedEffectiveSpeed": 0.1
+    },
+    {
+      "mode": "Cycling",
       "multiplier": 0.1,
       "expectedBaseSpeed": 5.555555555555555,
       "expectedEffectiveSpeed": 0.5555555555555556
@@ -286,6 +329,12 @@
       "multiplier": 10.0,
       "expectedBaseSpeed": 5.555555555555555,
       "expectedEffectiveSpeed": 55.55555555555556
+    },
+    {
+      "mode": "Driving",
+      "multiplier": 0.0,
+      "expectedBaseSpeed": 13.88888888888889,
+      "expectedEffectiveSpeed": 0.1
     },
     {
       "mode": "Driving",

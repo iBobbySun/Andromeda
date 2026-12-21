@@ -23,7 +23,7 @@ func isThereAnyMika() -> Bool {
             print("Plist is not a dictionary.")
             return false
         }
-        if let datasArray = plistDict["datas"] as? [Any] {
+        if plistDict["datas"] is [Any] {
             return true
         } else {
             return false
