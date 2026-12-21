@@ -11,52 +11,6 @@ import MapKit
 import UIKit
 import AndromedaCore
 
-enum TravelMode: String, CaseIterable {
-    case walking = "Walking"
-    case cycling = "Cycling"
-    case driving = "Driving"
-
-    var localizedName: String {
-        switch self {
-        case .walking: return String(localized: "Walking")
-        case .cycling: return String(localized: "Cycling")
-        case .driving: return String(localized: "Driving")
-        }
-    }
-
-    var speed: Double { // meters per second
-        switch self {
-        case .walking: return 5.0 / 3.6   // 5 km/h
-        case .cycling: return 20.0 / 3.6  // 20 km/h
-        case .driving: return 50.0 / 3.6  // 50 km/h
-        }
-    }
-
-    func formattedSpeed(multiplier: Double) -> String {
-        let kmh = speed * multiplier * 3.6
-        if self == .walking && abs(kmh - kmh.rounded()) > 0.05 {
-            return String(format: "%.1f km/h", kmh)
-        }
-        return "\(Int(kmh.rounded())) km/h"
-    }
-
-    var icon: String {
-        switch self {
-        case .walking: return "figure.walk"
-        case .cycling: return "bicycle"
-        case .driving: return "car.fill"
-        }
-    }
-
-    var transportType: MKDirectionsTransportType {
-        switch self {
-        case .walking: return .walking
-        case .cycling: return .walking
-        case .driving: return .automobile
-        }
-    }
-}
-
 class RouteOption: Identifiable, ObservableObject {
     let id = UUID()
     let route: MKRoute
@@ -302,8 +256,8 @@ class RouteSimulator: NSObject, ObservableObject, CLLocationManagerDelegate {
     }
 
     private func recalculateInterpolation(distanceOverride: Double? = nil) {
-        let effectiveSpeed = max(travelMode.speed * speedMultiplier, 0.1)
-        routePoints = interpolateRoute(coords: rawWgs84Coordinates, speed: effectiveSpeed, interval: updateInterval)
+        let effectiveSpeed = SpeedModel.effectiveSpeed(mode: travelMode, speedMultiplier: speedMultiplier)
+        routePoints = RouteInterpolator.interpolateRoute(coords: rawWgs84Coordinates, speed: effectiveSpeed, interval: updateInterval)
         totalPoints = routePoints.count
 
         let totalDistance = distanceOverride ?? totalDistanceMeters(of: rawWgs84Coordinates)
@@ -314,42 +268,7 @@ class RouteSimulator: NSObject, ObservableObject, CLLocationManagerDelegate {
     }
 
     private func totalDistanceMeters(of coords: [CLLocationCoordinate2D]) -> Double {
-        guard coords.count >= 2 else { return 0 }
-        var total = 0.0
-        for i in 1..<coords.count {
-            total += distanceBetween(coords[i - 1], coords[i])
-        }
-        return total
-    }
-
-    private func interpolateRoute(coords: [CLLocationCoordinate2D], speed: Double, interval: TimeInterval) -> [CLLocationCoordinate2D] {
-        guard coords.count >= 2 else { return coords }
-        let stepDistance = speed * interval
-        var result: [CLLocationCoordinate2D] = [coords[0]]
-        var remainingDistance: Double = 0.0
-
-        for i in 1..<coords.count {
-            let from = coords[i - 1]; let to = coords[i]
-            let segmentDistance = distanceBetween(from, to)
-            guard segmentDistance > 0 else { continue }
-            var coveredInSegment = remainingDistance > 0 ? -remainingDistance : 0.0
-
-            while coveredInSegment + stepDistance <= segmentDistance {
-                coveredInSegment += stepDistance
-                let fraction = coveredInSegment / segmentDistance
-                let lat = from.latitude + (to.latitude - from.latitude) * fraction
-                let lng = from.longitude + (to.longitude - from.longitude) * fraction
-                result.append(CLLocationCoordinate2D(latitude: lat, longitude: lng))
-            }
-            remainingDistance = segmentDistance - coveredInSegment
-        }
-        if let last = coords.last { result.append(last) }
-        return result
-    }
-
-    private func distanceBetween(_ c1: CLLocationCoordinate2D, _ c2: CLLocationCoordinate2D) -> Double {
-        return CLLocation(latitude: c1.latitude, longitude: c1.longitude)
-            .distance(from: CLLocation(latitude: c2.latitude, longitude: c2.longitude))
+        RouteInterpolator.totalDistance(of: coords)
     }
 
     func startSimulation(altitude: Double = 0.0) {

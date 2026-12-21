@@ -1,0 +1,315 @@
+{
+  "description": "Shared route geometry vectors for AndromedaCore.RouteInterpolator / SpeedModel (Swift) and RootHelper SCHHaversineMeters / coordinateAtDistance / SCHBaseSpeedForTravelMode (Objective-C). Distances in meters; coordinates in WGS-84 degrees.",
+  "routes": {
+    "two_point_segment": [
+      {
+        "latitude": 39.9,
+        "longitude": 116.4
+      },
+      {
+        "latitude": 39.91,
+        "longitude": 116.41
+      }
+    ],
+    "multi_point_polyline": [
+      {
+        "latitude": 31.23,
+        "longitude": 121.47
+      },
+      {
+        "latitude": 31.235,
+        "longitude": 121.482
+      },
+      {
+        "latitude": 31.245,
+        "longitude": 121.485
+      },
+      {
+        "latitude": 31.245,
+        "longitude": 121.485
+      },
+      {
+        "latitude": 31.26,
+        "longitude": 121.5
+      }
+    ],
+    "short_segment": [
+      {
+        "latitude": 22.5431,
+        "longitude": 114.0579
+      },
+      {
+        "latitude": 22.5432,
+        "longitude": 114.058
+      }
+    ],
+    "zero_length": [
+      {
+        "latitude": 39.9,
+        "longitude": 116.4
+      },
+      {
+        "latitude": 39.9,
+        "longitude": 116.4
+      }
+    ]
+  },
+  "routeTotals": {
+    "two_point_segment": 1401.4339446825825,
+    "multi_point_polyline": 4611.492498979242,
+    "short_segment": 15.136486575964655,
+    "zero_length": 0.0
+  },
+  "cases": [
+    {
+      "name": "two_point_start",
+      "route": "two_point_segment",
+      "targetDistance": 0.0,
+      "expected": {
+        "latitude": 39.9,
+        "longitude": 116.4,
+        "progress": 0.0,
+        "finished": false
+      }
+    },
+    {
+      "name": "two_point_quarter",
+      "route": "two_point_segment",
+      "targetDistance": 350.3584861706456,
+      "expected": {
+        "latitude": 39.902499999999996,
+        "longitude": 116.4025,
+        "progress": 0.25,
+        "finished": false
+      }
+    },
+    {
+      "name": "two_point_midpoint",
+      "route": "two_point_segment",
+      "targetDistance": 700.7169723412912,
+      "expected": {
+        "latitude": 39.905,
+        "longitude": 116.405,
+        "progress": 0.5,
+        "finished": false
+      }
+    },
+    {
+      "name": "two_point_end",
+      "route": "two_point_segment",
+      "targetDistance": 1401.4339446825825,
+      "expected": {
+        "latitude": 39.91,
+        "longitude": 116.41,
+        "progress": 1.0,
+        "finished": true
+      }
+    },
+    {
+      "name": "two_point_beyond_end",
+      "route": "two_point_segment",
+      "targetDistance": 1501.4339446825825,
+      "expected": {
+        "latitude": 39.91,
+        "longitude": 116.41,
+        "progress": 1.0,
+        "finished": true
+      }
+    },
+    {
+      "name": "two_point_negative_distance",
+      "route": "two_point_segment",
+      "targetDistance": -50.0,
+      "expected": {
+        "latitude": 39.9,
+        "longitude": 116.4,
+        "progress": 0.0,
+        "finished": false
+      }
+    },
+    {
+      "name": "multi_segment_first",
+      "route": "multi_point_polyline",
+      "targetDistance": 634.6028669551864,
+      "expected": {
+        "latitude": 31.2325,
+        "longitude": 121.476,
+        "progress": 0.13761333605023893,
+        "finished": false
+      }
+    },
+    {
+      "name": "multi_vertex_exact",
+      "route": "multi_point_polyline",
+      "targetDistance": 1269.2057339103728,
+      "expected": {
+        "latitude": 31.235,
+        "longitude": 121.482,
+        "progress": 0.27522667210047785,
+        "finished": false
+      }
+    },
+    {
+      "name": "multi_second_segment",
+      "route": "multi_point_polyline",
+      "targetDistance": 1728.383994065688,
+      "expected": {
+        "latitude": 31.239,
+        "longitude": 121.4832,
+        "progress": 0.3747992638930384,
+        "finished": false
+      }
+    },
+    {
+      "name": "multi_duplicate_point_progress",
+      "route": "multi_point_polyline",
+      "targetDistance": 3075.453718702835,
+      "expected": {
+        "latitude": 31.2495,
+        "longitude": 121.4895,
+        "progress": 0.6669107061073155,
+        "finished": false
+      }
+    },
+    {
+      "name": "multi_last_segment",
+      "route": "multi_point_polyline",
+      "targetDistance": 4380.91787403028,
+      "expected": {
+        "latitude": 31.25842384606883,
+        "longitude": 121.49842384606883,
+        "progress": 0.95,
+        "finished": false
+      }
+    },
+    {
+      "name": "multi_end",
+      "route": "multi_point_polyline",
+      "targetDistance": 4611.492498979242,
+      "expected": {
+        "latitude": 31.26,
+        "longitude": 121.5,
+        "progress": 1.0,
+        "finished": true
+      }
+    },
+    {
+      "name": "short_segment_midpoint",
+      "route": "short_segment",
+      "targetDistance": 7.568243287982328,
+      "expected": {
+        "latitude": 22.543149999999997,
+        "longitude": 114.05795,
+        "progress": 0.5,
+        "finished": false
+      }
+    },
+    {
+      "name": "short_segment_end",
+      "route": "short_segment",
+      "targetDistance": 15.136486575964655,
+      "expected": {
+        "latitude": 22.5432,
+        "longitude": 114.058,
+        "progress": 1.0,
+        "finished": true
+      }
+    },
+    {
+      "name": "zero_length_route",
+      "route": "zero_length",
+      "targetDistance": 0.0,
+      "expected": {
+        "latitude": 39.9,
+        "longitude": 116.4,
+        "progress": 1.0,
+        "finished": true
+      }
+    },
+    {
+      "name": "zero_length_route_negative",
+      "route": "zero_length",
+      "targetDistance": -50.0,
+      "expected": {
+        "latitude": 39.9,
+        "longitude": 116.4,
+        "progress": 1.0,
+        "finished": true
+      }
+    }
+  ],
+  "speedCases": [
+    {
+      "mode": "Walking",
+      "multiplier": 0.1,
+      "expectedBaseSpeed": 1.3888888888888888,
+      "expectedEffectiveSpeed": 0.1388888888888889
+    },
+    {
+      "mode": "Walking",
+      "multiplier": 1.0,
+      "expectedBaseSpeed": 1.3888888888888888,
+      "expectedEffectiveSpeed": 1.3888888888888888
+    },
+    {
+      "mode": "Walking",
+      "multiplier": 2.5,
+      "expectedBaseSpeed": 1.3888888888888888,
+      "expectedEffectiveSpeed": 3.4722222222222223
+    },
+    {
+      "mode": "Walking",
+      "multiplier": 10.0,
+      "expectedBaseSpeed": 1.3888888888888888,
+      "expectedEffectiveSpeed": 13.88888888888889
+    },
+    {
+      "mode": "Cycling",
+      "multiplier": 0.1,
+      "expectedBaseSpeed": 5.555555555555555,
+      "expectedEffectiveSpeed": 0.5555555555555556
+    },
+    {
+      "mode": "Cycling",
+      "multiplier": 1.0,
+      "expectedBaseSpeed": 5.555555555555555,
+      "expectedEffectiveSpeed": 5.555555555555555
+    },
+    {
+      "mode": "Cycling",
+      "multiplier": 2.5,
+      "expectedBaseSpeed": 5.555555555555555,
+      "expectedEffectiveSpeed": 13.88888888888889
+    },
+    {
+      "mode": "Cycling",
+      "multiplier": 10.0,
+      "expectedBaseSpeed": 5.555555555555555,
+      "expectedEffectiveSpeed": 55.55555555555556
+    },
+    {
+      "mode": "Driving",
+      "multiplier": 0.1,
+      "expectedBaseSpeed": 13.88888888888889,
+      "expectedEffectiveSpeed": 1.388888888888889
+    },
+    {
+      "mode": "Driving",
+      "multiplier": 1.0,
+      "expectedBaseSpeed": 13.88888888888889,
+      "expectedEffectiveSpeed": 13.88888888888889
+    },
+    {
+      "mode": "Driving",
+      "multiplier": 2.5,
+      "expectedBaseSpeed": 13.88888888888889,
+      "expectedEffectiveSpeed": 34.72222222222222
+    },
+    {
+      "mode": "Driving",
+      "multiplier": 10.0,
+      "expectedBaseSpeed": 13.88888888888889,
+      "expectedEffectiveSpeed": 138.88888888888889
+    }
+  ]
+}

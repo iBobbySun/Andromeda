@@ -911,7 +911,7 @@ struct ScheduledLocationEditor: View {
         let initialMode = task?.resolvedTravelMode ?? .driving
         let initialMult = task?.resolvedSpeedMultiplier ?? 1.0
         let initialDist = task?.routeDistance ?? 0
-        let initialDur = task?.routeDuration ?? (initialDist > 0 ? initialDist / max(initialMode.speed * initialMult, 0.1) : 0)
+        let initialDur = task?.routeDuration ?? (initialDist > 0 ? initialDist / SpeedModel.effectiveSpeed(mode: initialMode, speedMultiplier: initialMult) : 0)
         let preloadedCoords: [CLLocationCoordinate2D]
         if let existingTask = task, existingTask.action == .simulateRoute {
             preloadedCoords = ScheduledLocationManager.shared.loadRouteCoordinates(for: existingTask.id)
@@ -1536,7 +1536,7 @@ struct ScheduledLocationEditor: View {
                     }
                 }
             } else if routeCoordinates.count >= 2 {
-                let effectiveSpeed = max(routeTravelMode.speed * routeSpeedMultiplier, 0.1)
+                let effectiveSpeed = SpeedModel.effectiveSpeed(mode: routeTravelMode, speedMultiplier: routeSpeedMultiplier)
                 let previewDuration = max(routeDuration > 0 ? routeDuration : (routeDistance / effectiveSpeed), 1.0)
                 let draft = liveDraftTask
 
@@ -1932,7 +1932,7 @@ struct ScheduledLocationEditor: View {
     }
 
     private func updateDurationForCurrentSpeed() {
-        let effectiveSpeed = max(routeTravelMode.speed * routeSpeedMultiplier, 0.1)
+        let effectiveSpeed = SpeedModel.effectiveSpeed(mode: routeTravelMode, speedMultiplier: routeSpeedMultiplier)
         if routeDistance > 0 {
             routeDuration = max(routeDistance / effectiveSpeed, 1.0)
         } else {
@@ -1980,7 +1980,7 @@ struct ScheduledLocationEditor: View {
             updated.routeTravelMode = routeTravelMode.rawValue
             updated.routeSpeedMultiplier = routeSpeedMultiplier
             updated.routeDistance = routeDistance
-            let effectiveSpeed = max(routeTravelMode.speed * routeSpeedMultiplier, 0.1)
+            let effectiveSpeed = SpeedModel.effectiveSpeed(mode: routeTravelMode, speedMultiplier: routeSpeedMultiplier)
             updated.routeDuration = max(routeDuration > 0 ? routeDuration : (routeDistance / effectiveSpeed), 1.0)
             updated.stopOnArrival = stopOnArrival
         }

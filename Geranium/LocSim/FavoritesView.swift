@@ -1152,7 +1152,7 @@ struct EditRouteSheet: View {
     }
 
     private var estimatedTimeText: String {
-        let effectiveSpeed = max(travelMode.speed * speedMultiplier, 0.1)
+        let effectiveSpeed = SpeedModel.effectiveSpeed(mode: travelMode, speedMultiplier: speedMultiplier)
         let totalSeconds = workingDistance / effectiveSpeed
         let minutes = Int(totalSeconds / 60)
         let seconds = Int(totalSeconds) % 60

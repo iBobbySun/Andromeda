@@ -119,9 +119,99 @@ struct BatchValidationResult {
 
 // MARK: - Parser, Conflict Checker, Template & Exporter
 
-enum ScheduledBatchImporter {
-    private static let endpointSeparators = ["-->", "->", "—>", "=>", "→"]
+extension BatchImportError {
+    var localizedMessage: String {
+        switch self {
+        case .unknownTaskType(let action):
+            return String(
+                format: String(localized: "Unknown task type \"%@\". Use Location, Route, or Stop."),
+                action
+            )
+        case .missingColumns:
+            return String(localized: "Missing required columns. Expected at least: Type | Time | Repeat.")
+        case .invalidTime(let raw):
+            return String(
+                format: String(localized: "Invalid time \"%@\". Use 24-hour HH:mm format."),
+                raw
+            )
+        case .emptyRepeatRule:
+            return String(localized: "Repeat rule cannot be empty.")
+        case .invalidDateFormat(let raw):
+            return String(
+                format: String(localized: "Invalid date \"%@\". Use YYYY-MM-DD format."),
+                raw
+            )
+        case .invalidDate(let raw):
+            return String(
+                format: String(localized: "Invalid date \"%@\"."),
+                raw
+            )
+        case .invalidCalendarDate(let raw):
+            return String(
+                format: String(localized: "Invalid calendar date \"%@\"."),
+                raw
+            )
+        case .oneOffTimeInPast(let dateText, let hour, let minute):
+            return String(
+                format: String(localized: "One-off time \"%@ %02d:%02d\" is in the past."),
+                dateText,
+                hour,
+                minute
+            )
+        case .invalidRepeatRule(let raw):
+            return String(
+                format: String(localized: "Invalid repeat rule \"%@\"."),
+                raw
+            )
+        case .invalidRepeatRuleOrWeekday(let token):
+            return String(
+                format: String(localized: "Invalid repeat rule or weekday \"%@\"."),
+                token
+            )
+        case .locationColumnCount:
+            return String(localized: "Location tasks require 4 or 5 columns: Location | Time | Repeat | Place | [Name].")
+        case .routeColumnCount:
+            return String(localized: "Route tasks require 4 to 8 columns: Route | Time | Repeat | Start -> End | [Mode] | [Speed] | [StopOnArrival] | [Name].")
+        case .stopColumnCount:
+            return String(localized: "Stop tasks require 3 or 4 columns: Stop | Time | Repeat | [Name].")
+        case .locationEmpty:
+            return String(localized: "Location cannot be empty.")
+        case .multipleFavoritesNamed(let name):
+            return String(
+                format: String(localized: "Multiple favorites named \"%@\". Using the first match."),
+                name
+            )
+        case .locationNotFound(let raw):
+            return String(
+                format: String(localized: "Location \"%@\" not found in Favorites and is not a valid coordinate."),
+                raw
+            )
+        case .startAndEndTooClose:
+            return String(localized: "Start and destination are identical or too close (< 5 m).")
+        case .invalidRouteEndpoints:
+            return String(localized: "Invalid route endpoints. Use \"Start -> End\" format.")
+        case .invalidTravelMode(let raw):
+            return String(
+                format: String(localized: "Invalid travel mode \"%@\". Use Driving, Cycling, or Walking."),
+                raw
+            )
+        case .invalidSpeedMultiplier(let raw):
+            return String(
+                format: String(localized: "Invalid speed multiplier \"%@\". Expected 0.1 to 10.0."),
+                raw
+            )
+        case .invalidStopOnArrivalFlag(let raw):
+            return String(
+                format: String(localized: "Invalid stop-on-arrival flag \"%@\". Use Yes/No or True/False."),
+                raw
+            )
+        }
+    }
+}
 
+// MARK: - Parser, Conflict Checker, Template & Exporter
+
+enum ScheduledBatchImporter {
     // MARK: Parse
 
     static func parse(
@@ -131,554 +221,71 @@ enum ScheduledBatchImporter {
         now: Date = Date(),
         calendar: Calendar = .current
     ) -> [BatchParsedItem] {
-        let normalized = text
-            .replacingOccurrences(of: "\r\n", with: "\n")
-            .replacingOccurrences(of: "\r", with: "\n")
-        let lines = normalized.components(separatedBy: "\n")
-
-        var results: [BatchParsedItem] = []
-        for (idx, line) in lines.enumerated() {
-            let lineNumber = idx + 1
-            let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
-            if trimmed.isEmpty || trimmed.hasPrefix("#") || trimmed.hasPrefix("//") {
-                continue
-            }
-            let item = parseLine(
-                trimmed,
-                lineNumber: lineNumber,
-                favorites: favorites,
-                defaultCRS: defaultCRS,
-                now: now,
-                calendar: calendar
-            )
-            results.append(item)
+        let coreFavorites = favorites.map {
+            BatchImportFavorite(name: $0.name, latitude: $0.latitude, longitude: $0.longitude)
         }
-        return results
-    }
-
-    private static func parseLine(
-        _ line: String,
-        lineNumber: Int,
-        favorites: [FavoritePlaceRecord],
-        defaultCRS: CoordinateSystem,
-        now: Date,
-        calendar: Calendar
-    ) -> BatchParsedItem {
-        let id = UUID()
-        let fields = line
-            .replacingOccurrences(of: "｜", with: "|")
-            .split(separator: "|", omittingEmptySubsequences: false)
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-
-        var issues: [BatchIssue] = []
-
-        guard let actionField = fields.first, let action = parseAction(actionField) else {
-            issues.append(BatchIssue(
-                severity: .error,
-                message: String(
-                    format: String(localized: "Unknown task type \"%@\". Use Location, Route, or Stop."),
-                    fields.first ?? ""
-                )
-            ))
-            return BatchParsedItem(
-                id: id,
-                lineNumber: lineNumber,
-                rawLine: line,
-                draftTask: nil,
-                routeCoordinates: nil,
-                needsRouteCalculation: false,
-                routeCalculated: false,
-                baseIssues: issues,
-                conflictIssues: []
-            )
-        }
-
-        guard fields.count >= 3 else {
-            issues.append(BatchIssue(
-                severity: .error,
-                message: String(localized: "Missing required columns. Expected at least: Type | Time | Repeat.")
-            ))
-            return BatchParsedItem(
-                id: id,
-                lineNumber: lineNumber,
-                rawLine: line,
-                draftTask: nil,
-                routeCoordinates: nil,
-                needsRouteCalculation: false,
-                routeCalculated: false,
-                baseIssues: issues,
-                conflictIssues: []
-            )
-        }
-
-        let timeResult = parseTime(fields[1])
-        if let err = timeResult.error {
-            issues.append(BatchIssue(severity: .error, message: err))
-        }
-        let hour = timeResult.hour ?? 8
-        let minute = timeResult.minute ?? 0
-
-        let repeatResult = parseRepeatRule(
-            fields[2],
-            hour: hour,
-            minute: minute,
-            timeValid: timeResult.error == nil,
+        let parsedLines = BatchImportParser.parse(
+            text: text,
+            favorites: coreFavorites,
+            defaultCRS: defaultCRS,
             now: now,
             calendar: calendar
         )
-        if let err = repeatResult.error {
-            issues.append(BatchIssue(severity: .error, message: err))
+        return parsedLines.map { line in
+            let id = UUID()
+            let issues = line.issues.map { issue in
+                BatchIssue(
+                    severity: issue.severity == .error ? .error : .warning,
+                    message: issue.error.localizedMessage
+                )
+            }
+            let task = line.task.map { makeScheduledLocation(from: $0, id: id) }
+            return BatchParsedItem(
+                id: id,
+                lineNumber: line.lineNumber,
+                rawLine: line.rawLine,
+                draftTask: line.hasErrors ? nil : task,
+                routeCoordinates: nil,
+                needsRouteCalculation: line.needsRouteCalculation,
+                routeCalculated: false,
+                baseIssues: issues,
+                conflictIssues: []
+            )
         }
+    }
 
-        let repeatRule = repeatResult.rule ?? .daily
-        let weekdays = repeatResult.weekdays ?? [2, 3, 4, 5, 6]
-        let oneOffDate = repeatResult.oneOffDate
-
-        var task = ScheduledLocation(
+    private static func makeScheduledLocation(from parsed: BatchImportTask, id: UUID) -> ScheduledLocation {
+        let name = parsed.name ?? defaultName(for: parsed.action)
+        return ScheduledLocation(
             id: id,
-            name: "",
-            action: action,
-            repeatRule: repeatRule,
-            hour: hour,
-            minute: minute,
-            weekdays: weekdays,
-            oneOffDate: oneOffDate,
-            isEnabled: true
+            name: name,
+            action: parsed.action,
+            latitude: parsed.latitude,
+            longitude: parsed.longitude,
+            repeatRule: parsed.repeatRule,
+            hour: parsed.hour,
+            minute: parsed.minute,
+            weekdays: parsed.weekdays,
+            oneOffDate: parsed.oneOffDate,
+            isEnabled: true,
+            routeStartName: parsed.routeStartName,
+            routeStartLat: parsed.routeStartLat,
+            routeStartLon: parsed.routeStartLon,
+            routeEndName: parsed.routeEndName,
+            routeEndLat: parsed.routeEndLat,
+            routeEndLon: parsed.routeEndLon,
+            routeTravelMode: parsed.routeTravelMode?.rawValue,
+            routeSpeedMultiplier: parsed.routeSpeedMultiplier,
+            stopOnArrival: parsed.stopOnArrival
         )
-        var needsRouteCalculation = false
+    }
 
+    private static func defaultName(for action: ScheduledAction) -> String {
         switch action {
-        case .setLocation:
-            if fields.count < 4 || fields.count > 5 {
-                issues.append(BatchIssue(
-                    severity: .error,
-                    message: String(localized: "Location tasks require 4 or 5 columns: Location | Time | Repeat | Place | [Name].")
-                ))
-            } else {
-                let placeResult = resolvePlace(fields[3], favorites: favorites, defaultCRS: defaultCRS)
-                issues.append(contentsOf: placeResult.issues)
-                if let resolved = placeResult.place {
-                    task.latitude = resolved.coordinate.latitude
-                    task.longitude = resolved.coordinate.longitude
-                    let customName = fields.count >= 5 ? fields[4] : ""
-                    task.name = customName.isEmpty ? resolved.displayName : customName
-                } else {
-                    task.name = (fields.count >= 5 && !fields[4].isEmpty) ? fields[4] : fields[3]
-                }
-            }
-
-        case .simulateRoute:
-            if fields.count < 4 || fields.count > 8 {
-                issues.append(BatchIssue(
-                    severity: .error,
-                    message: String(localized: "Route tasks require 4 to 8 columns: Route | Time | Repeat | Start -> End | [Mode] | [Speed] | [StopOnArrival] | [Name].")
-                ))
-            } else {
-                if let endpoints = splitRouteEndpoints(fields[3]) {
-                    let startRes = resolvePlace(endpoints.start, favorites: favorites, defaultCRS: defaultCRS)
-                    let endRes = resolvePlace(endpoints.end, favorites: favorites, defaultCRS: defaultCRS)
-                    issues.append(contentsOf: startRes.issues)
-                    issues.append(contentsOf: endRes.issues)
-
-                    if let start = startRes.place, let end = endRes.place {
-                        let dist = CLLocation(latitude: start.coordinate.latitude, longitude: start.coordinate.longitude)
-                            .distance(from: CLLocation(latitude: end.coordinate.latitude, longitude: end.coordinate.longitude))
-                        if dist < 5.0 {
-                            issues.append(BatchIssue(
-                                severity: .error,
-                                message: String(localized: "Start and destination are identical or too close (< 5 m).")
-                            ))
-                        }
-                        task.routeStartName = start.displayName
-                        task.routeStartLat = start.coordinate.latitude
-                        task.routeStartLon = start.coordinate.longitude
-                        task.routeEndName = end.displayName
-                        task.routeEndLat = end.coordinate.latitude
-                        task.routeEndLon = end.coordinate.longitude
-                        task.latitude = start.coordinate.latitude
-                        task.longitude = start.coordinate.longitude
-                    }
-                } else {
-                    issues.append(BatchIssue(
-                        severity: .error,
-                        message: String(localized: "Invalid route endpoints. Use \"Start -> End\" format.")
-                    ))
-                }
-
-                // Travel mode (optional, default driving)
-                if fields.count >= 5 && !fields[4].isEmpty {
-                    if let mode = parseTravelMode(fields[4]) {
-                        task.routeTravelMode = mode.rawValue
-                    } else {
-                        issues.append(BatchIssue(
-                            severity: .error,
-                            message: String(
-                                format: String(localized: "Invalid travel mode \"%@\". Use Driving, Cycling, or Walking."),
-                                fields[4]
-                            )
-                        ))
-                    }
-                } else {
-                    task.routeTravelMode = TravelMode.driving.rawValue
-                }
-
-                // Speed multiplier (optional, default 1.0)
-                if fields.count >= 6 && !fields[5].isEmpty {
-                    if let speed = parseSpeedMultiplier(fields[5]) {
-                        task.routeSpeedMultiplier = speed
-                    } else {
-                        issues.append(BatchIssue(
-                            severity: .error,
-                            message: String(
-                                format: String(localized: "Invalid speed multiplier \"%@\". Expected 0.1 to 10.0."),
-                                fields[5]
-                            )
-                        ))
-                    }
-                } else {
-                    task.routeSpeedMultiplier = 1.0
-                }
-
-                // Stop on arrival (optional, default false)
-                if fields.count >= 7 && !fields[6].isEmpty {
-                    if let stopFlag = parseBoolFlag(fields[6]) {
-                        task.stopOnArrival = stopFlag
-                    } else {
-                        issues.append(BatchIssue(
-                            severity: .error,
-                            message: String(
-                                format: String(localized: "Invalid stop-on-arrival flag \"%@\". Use Yes/No or True/False."),
-                                fields[6]
-                            )
-                        ))
-                    }
-                } else {
-                    task.stopOnArrival = false
-                }
-
-                // Task name (optional)
-                let customName = fields.count >= 8 ? fields[7] : ""
-                if !customName.isEmpty {
-                    task.name = customName
-                } else if let s = task.routeStartName, let e = task.routeEndName, !s.isEmpty, !e.isEmpty {
-                    task.name = "\(s) → \(e)"
-                } else {
-                    task.name = String(localized: "Scheduled Route")
-                }
-
-                needsRouteCalculation = !issues.contains { $0.severity == .error }
-            }
-
-        case .stopSimulation:
-            if fields.count < 3 || fields.count > 4 {
-                issues.append(BatchIssue(
-                    severity: .error,
-                    message: String(localized: "Stop tasks require 3 or 4 columns: Stop | Time | Repeat | [Name].")
-                ))
-            } else {
-                let customName = fields.count >= 4 ? fields[3] : ""
-                task.name = customName.isEmpty ? String(localized: "Stop Simulation") : customName
-            }
+        case .simulateRoute: return String(localized: "Scheduled Route")
+        case .stopSimulation: return String(localized: "Stop Simulation")
+        case .setLocation: return ""
         }
-
-        let hasErrors = issues.contains { $0.severity == .error }
-        return BatchParsedItem(
-            id: id,
-            lineNumber: lineNumber,
-            rawLine: line,
-            draftTask: hasErrors ? nil : task,
-            routeCoordinates: nil,
-            needsRouteCalculation: needsRouteCalculation,
-            routeCalculated: false,
-            baseIssues: issues,
-            conflictIssues: []
-        )
-    }
-
-    // MARK: Field parsers
-
-    private static func parseAction(_ raw: String) -> ScheduledAction? {
-        switch raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
-        case "定位", "定时定位", "location", "loc", "setlocation", "set_location", "set":
-            return .setLocation
-        case "轨迹", "定时轨迹", "路线", "route", "simulateroute", "simulate_route":
-            return .simulateRoute
-        case "停止", "停止模拟", "stop", "stopsimulation", "stop_simulation":
-            return .stopSimulation
-        default:
-            return nil
-        }
-    }
-
-    private static func parseTime(_ raw: String) -> (hour: Int?, minute: Int?, error: String?) {
-        let normalized = raw
-            .replacingOccurrences(of: "：", with: ":")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        let parts = normalized.split(separator: ":", omittingEmptySubsequences: false).map(String.init)
-        guard parts.count == 2,
-              !parts[0].isEmpty, parts[0].count <= 2,
-              parts[1].count == 2,
-              isAsciiDigits(parts[0]),
-              isAsciiDigits(parts[1]),
-              let hour = Int(parts[0]),
-              let minute = Int(parts[1]),
-              (0...23).contains(hour),
-              (0...59).contains(minute) else {
-            return (nil, nil, String(
-                format: String(localized: "Invalid time \"%@\". Use 24-hour HH:mm format."),
-                raw
-            ))
-        }
-        return (hour, minute, nil)
-    }
-
-    private static func parseRepeatRule(
-        _ raw: String,
-        hour: Int,
-        minute: Int,
-        timeValid: Bool,
-        now: Date,
-        calendar: Calendar
-    ) -> (rule: ScheduleRepeatRule?, weekdays: [Int]?, oneOffDate: Date?, error: String?) {
-        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        let lower = trimmed.lowercased()
-
-        guard !trimmed.isEmpty else {
-            return (nil, nil, nil, String(localized: "Repeat rule cannot be empty."))
-        }
-
-        switch lower {
-        case "每天", "每日", "daily", "everyday", "every day":
-            return (.daily, [2, 3, 4, 5, 6], nil, nil)
-        case "工作日", "weekdays", "weekday", "workday", "workdays":
-            return (.weekly, [2, 3, 4, 5, 6], nil, nil)
-        case "周末", "weekends", "weekend":
-            return (.weekly, [1, 7], nil, nil)
-        default:
-            break
-        }
-
-        // Check single date YYYY-MM-DD or YYYY/MM/DD
-        let dateParts = trimmed.split(whereSeparator: { $0 == "-" || $0 == "/" }).map(String.init)
-        if dateParts.count == 3,
-           dateParts[0].count == 4,
-           dateParts.allSatisfy({ !$0.isEmpty && isAsciiDigits($0) }) {
-            guard let year = Int(dateParts[0]),
-                  let month = Int(dateParts[1]),
-                  let day = Int(dateParts[2]),
-                  (1...12).contains(month),
-                  (1...31).contains(day) else {
-                return (nil, nil, nil, String(
-                    format: String(localized: "Invalid date \"%@\". Use YYYY-MM-DD format."),
-                    raw
-                ))
-            }
-            var comps = DateComponents()
-            comps.year = year
-            comps.month = month
-            comps.day = day
-            comps.hour = hour
-            comps.minute = minute
-            comps.second = 0
-            guard let date = calendar.date(from: comps) else {
-                return (nil, nil, nil, String(
-                    format: String(localized: "Invalid date \"%@\"."),
-                    raw
-                ))
-            }
-            let check = calendar.dateComponents([.year, .month, .day], from: date)
-            guard check.year == year && check.month == month && check.day == day else {
-                return (nil, nil, nil, String(
-                    format: String(localized: "Invalid calendar date \"%@\"."),
-                    raw
-                ))
-            }
-            if timeValid && date <= now {
-                return (.once, [2, 3, 4, 5, 6], date, String(
-                    format: String(localized: "One-off time \"%@ %02d:%02d\" is in the past."),
-                    trimmed,
-                    hour,
-                    minute
-                ))
-            }
-            return (.once, [2, 3, 4, 5, 6], date, nil)
-        }
-
-        // Parse weekday list
-        let separators = CharacterSet(charactersIn: ",，、/").union(.whitespaces)
-        let tokens = trimmed.components(separatedBy: separators).filter { !$0.isEmpty }
-        guard !tokens.isEmpty else {
-            return (nil, nil, nil, String(
-                format: String(localized: "Invalid repeat rule \"%@\"."),
-                raw
-            ))
-        }
-
-        var weekdaySet = Set<Int>()
-        for token in tokens {
-            guard let day = parseWeekdayToken(token) else {
-                return (nil, nil, nil, String(
-                    format: String(localized: "Invalid repeat rule or weekday \"%@\"."),
-                    token
-                ))
-            }
-            weekdaySet.insert(day)
-        }
-        return (.weekly, weekdaySet.sorted(), nil, nil)
-    }
-
-    private static func parseWeekdayToken(_ token: String) -> Int? {
-        switch token.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
-        case "周一", "星期一", "礼拜一", "一", "mon", "monday", "1":
-            return 2
-        case "周二", "星期二", "礼拜二", "二", "tue", "tues", "tuesday", "2":
-            return 3
-        case "周三", "星期三", "礼拜三", "三", "wed", "wednesday", "3":
-            return 4
-        case "周四", "星期四", "礼拜四", "四", "thu", "thur", "thurs", "thursday", "4":
-            return 5
-        case "周五", "星期五", "礼拜五", "五", "fri", "friday", "5":
-            return 6
-        case "周六", "星期六", "礼拜六", "六", "sat", "saturday", "6":
-            return 7
-        case "周日", "周天", "星期日", "星期天", "礼拜日", "礼拜天", "日", "天", "sun", "sunday", "7":
-            return 1
-        default:
-            return nil
-        }
-    }
-
-    private static func parseTravelMode(_ raw: String) -> TravelMode? {
-        switch raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
-        case "驾车", "开车", "汽车", "drive", "driving", "car":
-            return .driving
-        case "骑行", "单车", "自行车", "cycle", "cycling", "bike":
-            return .cycling
-        case "步行", "走路", "徒步", "walk", "walking":
-            return .walking
-        default:
-            return nil
-        }
-    }
-
-    private static func parseSpeedMultiplier(_ raw: String) -> Double? {
-        var cleaned = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        while cleaned.hasSuffix("x") || cleaned.hasSuffix("X") || cleaned.hasSuffix("倍") {
-            cleaned.removeLast()
-        }
-        cleaned = cleaned.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let value = Double(cleaned),
-              value.isFinite,
-              value >= 0.1,
-              value <= 10.0 else {
-            return nil
-        }
-        return value
-    }
-
-    private static func parseBoolFlag(_ raw: String) -> Bool? {
-        switch raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
-        case "是", "停止", "停", "true", "yes", "y", "1", "stop":
-            return true
-        case "否", "停留", "留", "false", "no", "n", "0", "stay":
-            return false
-        default:
-            return nil
-        }
-    }
-
-    private static func splitRouteEndpoints(_ raw: String) -> (start: String, end: String)? {
-        for sep in endpointSeparators {
-            if raw.contains(sep) {
-                let parts = raw.components(separatedBy: sep)
-                    .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-                guard parts.count == 2, !parts[0].isEmpty, !parts[1].isEmpty else {
-                    return nil
-                }
-                return (parts[0], parts[1])
-            }
-        }
-        return nil
-    }
-
-    private static func resolvePlace(
-        _ raw: String,
-        favorites: [FavoritePlaceRecord],
-        defaultCRS: CoordinateSystem
-    ) -> (place: (coordinate: CLLocationCoordinate2D, displayName: String)?, issues: [BatchIssue]) {
-        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else {
-            return (nil, [BatchIssue(
-                severity: .error,
-                message: String(localized: "Location cannot be empty.")
-            )])
-        }
-
-        // 1. Exact case-insensitive lookup in Favorites.
-        let lowered = trimmed.lowercased()
-        let matches = favorites.filter {
-            $0.name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == lowered
-        }
-        if let first = matches.first {
-            var issues: [BatchIssue] = []
-            if matches.count > 1 {
-                issues.append(BatchIssue(
-                    severity: .warning,
-                    message: String(
-                        format: String(localized: "Multiple favorites named \"%@\". Using the first match."),
-                        first.name
-                    )
-                ))
-            }
-            return ((first.coordinate, first.name), issues)
-        }
-
-        // 2. Coordinate string with optional explicit CRS prefix.
-        let normalized = trimmed.replacingOccurrences(of: "：", with: ":")
-        var crs = defaultCRS
-        var coordText = normalized
-        if let colonIndex = normalized.firstIndex(of: ":") {
-            let prefix = String(normalized[..<colonIndex]).trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-            let suffix = String(normalized[normalized.index(after: colonIndex)...]).trimmingCharacters(in: .whitespacesAndNewlines)
-            if let explicitCRS = parseCRSPrefix(prefix) {
-                crs = explicitCRS
-                coordText = suffix
-            }
-        }
-
-        if let parsed = CoordTransform.parseCoordinateString(coordText) {
-            let wgs = CoordTransform.toWgs84(
-                CLLocationCoordinate2D(latitude: parsed.lat, longitude: parsed.lon),
-                from: crs
-            )
-            let label = String(format: "%.5f, %.5f", wgs.latitude, wgs.longitude)
-            return ((wgs, label), [])
-        }
-
-        return (nil, [BatchIssue(
-            severity: .error,
-            message: String(
-                format: String(localized: "Location \"%@\" not found in Favorites and is not a valid coordinate."),
-                trimmed
-            )
-        )])
-    }
-
-    private static func parseCRSPrefix(_ raw: String) -> CoordinateSystem? {
-        switch raw {
-        case "wgs84", "wgs-84", "wgs":
-            return .wgs84
-        case "gcj02", "gcj-02", "gcj":
-            return .gcj02
-        case "bd09", "bd-09", "bd":
-            return .bd09
-        default:
-            return nil
-        }
-    }
-
-    private static func isAsciiDigits(_ text: String) -> Bool {
-        return text.unicodeScalars.allSatisfy { $0.value >= 48 && $0.value <= 57 }
     }
 
     // MARK: Conflict checking
@@ -1042,7 +649,7 @@ final class ScheduledBatchRouteCalculator {
                             updated[itemIndex].routeCoordinates = wgsCoords
                             updated[itemIndex].routeCalculated = true
                             task.routeDistance = route.distance
-                            let effectiveSpeed = max(task.resolvedTravelMode.speed * task.resolvedSpeedMultiplier, 0.1)
+                            let effectiveSpeed = SpeedModel.effectiveSpeed(mode: task.resolvedTravelMode, speedMultiplier: task.resolvedSpeedMultiplier)
                             task.routeDuration = max(route.distance / effectiveSpeed, 1.0)
                             updated[itemIndex].draftTask = task
                         } else {
