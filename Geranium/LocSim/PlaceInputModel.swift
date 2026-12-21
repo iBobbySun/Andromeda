@@ -25,15 +25,49 @@ final class PlaceInputModel: ObservableObject {
     @Published var manualLon: String
     @Published var manualCRS: CoordinateSystem = .wgs84
 
+    /// Raw Apple Maps coordinate and address of the last chosen search result.
+    @Published var mapCoordinate: CLLocationCoordinate2D?
+    @Published var selectedAddress: String = ""
+
     /// Incremented whenever a place is selected so owners can react
     /// (for example, recalculate the route).
     @Published private(set) var selectionVersion: Int = 0
 
-    init(name: String = "", coordinate: CLLocationCoordinate2D? = nil) {
+    init(
+        name: String = "",
+        coordinate: CLLocationCoordinate2D? = nil,
+        manualLat: String? = nil,
+        manualLon: String? = nil,
+        manualCRS: CoordinateSystem = .wgs84
+    ) {
         self.name = name
         self.coordinate = coordinate
-        self.manualLat = coordinate.map { String(format: "%.6f", $0.latitude) } ?? ""
-        self.manualLon = coordinate.map { String(format: "%.6f", $0.longitude) } ?? ""
+        self.manualLat = manualLat ?? coordinate.map { String(format: "%.6f", $0.latitude) } ?? ""
+        self.manualLon = manualLon ?? coordinate.map { String(format: "%.6f", $0.longitude) } ?? ""
+        self.manualCRS = manualCRS
+    }
+
+    /// Manual coordinate fields parsed with comma decimal separators.
+    var parsedManualCoordinate: CLLocationCoordinate2D? {
+        let latText = manualLat
+            .replacingOccurrences(of: ",", with: ".")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let lonText = manualLon
+            .replacingOccurrences(of: ",", with: ".")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let latVal = Double(latText),
+              let lonVal = Double(lonText),
+              (-90...90).contains(latVal),
+              (-180...180).contains(lonVal) else {
+            return nil
+        }
+        return CLLocationCoordinate2D(latitude: latVal, longitude: lonVal)
+    }
+
+    /// Manual coordinate converted to WGS-84 using `manualCRS`.
+    var convertedManualWGS84: CLLocationCoordinate2D? {
+        guard let raw = parsedManualCoordinate else { return nil }
+        return CoordTransform.toWgs84(raw, from: manualCRS)
     }
 
     /// Searches by free text. Pasted "lat, lon" coordinates are converted
@@ -72,19 +106,11 @@ final class PlaceInputModel: ObservableObject {
 
     /// Applies the manual latitude/longitude fields using `manualCRS`.
     func applyManualCoordinate() {
-        let latText = manualLat.trimmingCharacters(in: .whitespaces)
-        let lonText = manualLon.trimmingCharacters(in: .whitespaces)
-        guard let lat = Double(latText),
-              let lon = Double(lonText),
-              (-90...90).contains(lat),
-              (-180...180).contains(lon) else {
+        guard let raw = parsedManualCoordinate else {
             UIApplication.shared.alert(body: String(localized: "Enter a valid latitude and longitude."))
             return
         }
-        let wgs = CoordTransform.toWgs84(
-            CLLocationCoordinate2D(latitude: lat, longitude: lon),
-            from: manualCRS
-        )
+        let wgs = CoordTransform.toWgs84(raw, from: manualCRS)
         let label = String(format: "%.4f, %.4f", wgs.latitude, wgs.longitude)
         select(coordinate: wgs, name: label)
     }
@@ -93,6 +119,8 @@ final class PlaceInputModel: ObservableObject {
     func select(mapItem item: MKMapItem, defaultName: String) {
         let wgs = CoordTransform.mapToWgs84(item.placemark.coordinate, mode: .current)
         select(coordinate: wgs, name: item.name ?? defaultName)
+        mapCoordinate = item.placemark.coordinate
+        selectedAddress = item.placemark.title ?? ""
     }
 
     /// Selects a WGS-84 place from favorites or any other source.
@@ -101,6 +129,8 @@ final class PlaceInputModel: ObservableObject {
         self.name = name
         manualLat = String(format: "%.6f", coordinate.latitude)
         manualLon = String(format: "%.6f", coordinate.longitude)
+        mapCoordinate = nil
+        selectedAddress = ""
         results = []
         query = ""
         selectionVersion += 1
