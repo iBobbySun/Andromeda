@@ -9,7 +9,7 @@ import Foundation
 
 func cleanProcess(lowSize: Bool = false, safari: Bool, appCaches: Bool, otaCaches: Bool, leftOverCaches: Bool, custompathselect: Bool, progressHandler: @escaping (Double) -> Void) {
     print("in the func")
-    var appSettings = AppSettings()
+    let settingsSnapshot = SettingsSnapshot.current()
     var safariCleanedUp = false
     var appCleanedUp = false
     var otaCleanedUp = false
@@ -61,7 +61,7 @@ func cleanProcess(lowSize: Bool = false, safari: Bool, appCaches: Bool, otaCache
                 deletedPhotos,
                 photoOther
             ]
-            if appSettings.tmpClean {
+            if settingsSnapshot.tmpClean {
                 paths.append(tmpCachesPath)
             }
             

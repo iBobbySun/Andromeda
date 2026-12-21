@@ -12,7 +12,7 @@ struct WelcomeView: View {
     @Environment(\.dismiss) var dismiss
     @Binding var loggingAllowed: Bool
     @Binding var updBypass: Bool
-    @StateObject private var appSettings = AppSettings()
+    @EnvironmentObject private var appSettings: SettingsStore
     var body: some View {
         List {
             Section(header: Text("Setup")) {

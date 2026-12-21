@@ -10,7 +10,7 @@ import AlertKit
 import AndromedaCore
 
 struct SettingsView: View {
-    @State var defaultTab = AppSettings().defaultTab
+    @State var defaultTab = SettingsSnapshot.current().defaultTab
     @State var DebugStuff: Bool = false
     @State var MinimCal: String = ""
     @State var LocSimTries: String = ""
@@ -23,7 +23,7 @@ struct SettingsView: View {
         }
         return "system"
     }()
-    @StateObject private var appSettings = AppSettings()
+    @EnvironmentObject private var appSettings: SettingsStore
 
     // Custom language
     let languageMapping: [String: String] = [
