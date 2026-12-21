@@ -21,17 +21,10 @@ struct GeraniumApp: App {
                     ScheduledLocationManager.shared.refreshDiagnostics()
                 }
                 .sheet(isPresented: $appSettings.isFirstRun) {
-                    if #available(iOS 16.0, *) {
-                        NavigationStack {
-                            WelcomeView(loggingAllowed: $appSettings.loggingAllowed, updBypass: $appSettings.updBypass)
-                        }
-                        .environmentObject(appSettings)
-                    } else {
-                        NavigationView {
-                            WelcomeView(loggingAllowed: $appSettings.loggingAllowed, updBypass: $appSettings.updBypass)
-                        }
-                        .environmentObject(appSettings)
+                    AppNavigationContainer {
+                        WelcomeView(loggingAllowed: $appSettings.loggingAllowed, updBypass: $appSettings.updBypass)
                     }
+                    .environmentObject(appSettings)
                 }
         }
     }

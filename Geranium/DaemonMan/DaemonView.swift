@@ -22,22 +22,8 @@ struct DaemonView: View {
     @AppStorage("isDaemonFirstRun") var isDaemonFirstRun: Bool = true
     
     var body: some View {
-        if UIDevice.current.userInterfaceIdiom == .pad {
-            if #available(iOS 16.0, *) {
-                NavigationStack {
-                    DaemonMainView()
-                }
-            }
-            // This is probably useless.
-            else {
-                NavigationView {
-                    DaemonMainView()
-                }
-            }
-        } else {
-            NavigationView {
-                DaemonMainView()
-            }
+        AppNavigationContainer {
+            DaemonMainView()
         }
     }
     @ViewBuilder
@@ -184,14 +170,8 @@ struct DaemonView: View {
             }
         }
         .sheet(isPresented: $isDaemonFirstRun) {
-            if #available(iOS 16.0, *) {
-                NavigationStack {
-                    DaemonWelcomeView()
-                }
-            } else {
-                NavigationView {
-                    DaemonWelcomeView()
-                }
+            AppNavigationContainer {
+                DaemonWelcomeView()
             }
         }
         .sheet(isPresented:$manageSheet) {

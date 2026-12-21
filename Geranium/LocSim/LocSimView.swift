@@ -37,11 +37,8 @@ struct LocSimView: View {
         !routeSimulator.isSimulating && (routeSimulator.hasLoadedRoute || routeSimulator.routePolyline != nil || !routeSimulator.allRoutePolylines.isEmpty)
     }
 
-    // Active scheduled route map overlay cache
-    @State private var cachedScheduledRouteTaskID: String? = nil
-    @State private var cachedScheduledRoutePolyline: MKPolyline? = nil
-    @State private var scheduledPolylineVersion: Int = 0
-    @State private var autoFramedScheduledTaskID: String? = nil
+    // Active scheduled route map overlay
+    @StateObject private var scheduledOverlay = ScheduledRouteOverlayModel()
 
     // Joystick
     @State private var joystickActive: Bool = false
@@ -71,7 +68,7 @@ struct LocSimView: View {
     private var isShowingActiveScheduledRoute: Bool {
         !routeSimulator.isSimulating
             && scheduleManager.daemonStatus?.activeRoute != nil
-            && cachedScheduledRoutePolyline != nil
+            && scheduledOverlay.polyline != nil
     }
 
     private var displayedRoutePolyline: MKPolyline? {
@@ -79,7 +76,7 @@ struct LocSimView: View {
             return routeSimulator.routePolyline
         }
         if isShowingActiveScheduledRoute {
-            return cachedScheduledRoutePolyline
+            return scheduledOverlay.polyline
         }
         return routeSimulator.routePolyline
     }
@@ -89,7 +86,7 @@ struct LocSimView: View {
             return routeSimulator.allRoutePolylines
         }
         if isShowingActiveScheduledRoute {
-            return cachedScheduledRoutePolyline.map { [$0] } ?? []
+            return scheduledOverlay.polyline.map { [$0] } ?? []
         }
         return routeSimulator.allRoutePolylines
     }
@@ -111,7 +108,7 @@ struct LocSimView: View {
     }
 
     private var displayedPolylineVersion: Int {
-        (routeSimulator.polylineVersion * 10_000) + (scheduledPolylineVersion * 2) + (isShowingActiveScheduledRoute ? 1 : 0)
+        (routeSimulator.polylineVersion * 10_000) + (scheduledOverlay.polylineVersion * 2) + (isShowingActiveScheduledRoute ? 1 : 0)
     }
 
     var body: some View {
@@ -157,95 +154,20 @@ struct LocSimView: View {
 
             // MARK: - Address Search Overlay (Top)
             if showSearchBar {
-                VStack(spacing: 0) {
-                    HStack {
-                        Image(systemName: "magnifyingglass")
-                            .foregroundColor(.gray)
-                        TextField("Search address...", text: $searchText, onCommit: {
-                            searchAddress()
-                        })
-                        .textFieldStyle(PlainTextFieldStyle())
-                        .autocapitalization(.none)
-                        .disableAutocorrection(true)
-
-                        if isSearching {
-                            ProgressView()
-                                .scaleEffect(0.8)
-                        }
-
-                        if !searchText.isEmpty {
-                            Button(action: {
-                                searchText = ""
-                                searchResults = []
-                            }) {
-                                Image(systemName: "xmark.circle.fill")
-                                    .foregroundColor(.gray)
-                            }
-                        }
-
-                        Button(action: {
-                            withAnimation {
-                                showSearchBar = false
-                                searchText = ""
-                                searchResults = []
-                            }
-                        }) {
-                            Text("Cancel")
-                                .font(.subheadline)
+                LocSimSearchOverlay(
+                    searchText: $searchText,
+                    searchResults: $searchResults,
+                    isSearching: isSearching,
+                    onSearch: searchAddress,
+                    onSelectResult: selectSearchResult,
+                    onCancel: {
+                        withAnimation {
+                            showSearchBar = false
+                            searchText = ""
+                            searchResults = []
                         }
                     }
-                    .padding(10)
-                    .background(
-                        RoundedRectangle(cornerRadius: 12)
-                            .fill(Color(UIColor.systemBackground))
-                            .shadow(color: Color.black.opacity(0.2), radius: 8, x: 0, y: 4)
-                    )
-                    .padding(.horizontal, 12)
-                    .padding(.top, 8)
-
-                    if !searchResults.isEmpty {
-                        ScrollView {
-                            VStack(spacing: 0) {
-                                ForEach(searchResults, id: \.self) { item in
-                                    Button(action: {
-                                        selectSearchResult(item)
-                                    }) {
-                                        HStack {
-                                            Image(systemName: "mappin.circle.fill")
-                                                .foregroundColor(.red)
-                                                .font(.title3)
-                                            VStack(alignment: .leading, spacing: 2) {
-                                                Text(item.name ?? String(localized: "Unknown"))
-                                                    .font(.subheadline)
-                                                    .fontWeight(.medium)
-                                                    .foregroundColor(.primary)
-                                                if let address = item.placemark.title {
-                                                    Text(address)
-                                                        .font(.caption)
-                                                        .foregroundColor(.secondary)
-                                                        .lineLimit(1)
-                                                }
-                                            }
-                                            Spacer()
-                                        }
-                                        .padding(.horizontal, 12)
-                                        .padding(.vertical, 8)
-                                    }
-                                    Divider()
-                                        .padding(.leading, 44)
-                                }
-                            }
-                        }
-                        .frame(maxHeight: 250)
-                        .background(
-                            RoundedRectangle(cornerRadius: 12)
-                                .fill(Color(UIColor.systemBackground))
-                                .shadow(color: Color.black.opacity(0.15), radius: 6, x: 0, y: 3)
-                        )
-                        .padding(.horizontal, 12)
-                        .padding(.top, 4)
-                    }
-                }
+                )
                 .transition(.move(edge: .top).combined(with: .opacity))
                 .zIndex(1)
             }
@@ -289,144 +211,22 @@ struct LocSimView: View {
             }
 
             // MARK: - Bottom Map Controls (Route Controls, Timer, Real GPS)
-            VStack {
-                Spacer()
-                HStack(alignment: .bottom) {
-                    VStack(alignment: .leading, spacing: 10) {
-                        if routeSimulator.isSimulating {
-                            HStack(spacing: 8) {
-                                mapCapsuleButton(
-                                    title: routeSimulator.isPaused ? "Resume" : "Pause",
-                                    icon: routeSimulator.isPaused ? "play.fill" : "pause.fill",
-                                    color: .orange
-                                ) {
-                                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                                    routeSimulator.togglePause()
-                                }
-
-                                mapCapsuleButton(
-                                    title: "Stop Route",
-                                    icon: "stop.fill",
-                                    color: .red,
-                                    action: stopRouteFromMap
-                                )
-
-                                Text("\(Int(routeSimulator.progress * 100))%")
-                                    .font(.system(size: 12, weight: .bold, design: .monospaced))
-                                    .foregroundColor(.primary)
-                                    .padding(.horizontal, 10)
-                                    .padding(.vertical, 9)
-                                    .background(.ultraThinMaterial)
-                                    .clipShape(Capsule())
-                                    .overlay(
-                                        Capsule()
-                                            .stroke(Color.white.opacity(0.25), lineWidth: 1)
-                                    )
-                                    .shadow(color: .black.opacity(0.15), radius: 8, x: 0, y: 3)
-                            }
-                        } else if let activeScheduled = scheduleManager.daemonStatus?.activeRoute {
-                            HStack(spacing: 8) {
-                                mapCapsuleButton(
-                                    title: activeScheduled.isPaused ? "Resume" : "Pause",
-                                    icon: activeScheduled.isPaused ? "play.fill" : "pause.fill",
-                                    color: .orange
-                                ) {
-                                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                                    scheduleManager.toggleActiveDaemonRoutePause()
-                                }
-
-                                mapCapsuleButton(
-                                    title: "Stop Route",
-                                    icon: "stop.fill",
-                                    color: .red
-                                ) {
-                                    stopScheduledRouteFromMap(activeScheduled)
-                                }
-
-                                Button(action: {
-                                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                                    showScheduledLocations = true
-                                }) {
-                                    HStack(spacing: 4) {
-                                        Image(systemName: activeScheduled.isPaused ? "pause.circle.fill" : "calendar.badge.clock")
-                                            .font(.system(size: 11, weight: .semibold))
-                                            .foregroundColor(activeScheduled.isPaused ? .orange : .teal)
-                                        Text("\(Int((activeScheduled.progress * 100).rounded()))%")
-                                            .font(.system(size: 12, weight: .bold, design: .monospaced))
-                                            .foregroundColor(.primary)
-                                    }
-                                    .padding(.horizontal, 10)
-                                    .padding(.vertical, 9)
-                                    .background(.ultraThinMaterial)
-                                    .clipShape(Capsule())
-                                    .overlay(
-                                        Capsule()
-                                            .stroke(Color.white.opacity(0.25), lineWidth: 1)
-                                    )
-                                    .shadow(color: .black.opacity(0.15), radius: 8, x: 0, y: 3)
-                                }
-                            }
-                        } else if routeSimulator.hasLoadedRoute || hasUnstartedPlannedRoute {
-                            HStack(spacing: 8) {
-                                if routeSimulator.hasLoadedRoute {
-                                    mapCapsuleButton(
-                                        title: "Start Route",
-                                        icon: "play.fill",
-                                        color: .green,
-                                        action: startRouteFromMap
-                                    )
-                                }
-
-                                if hasUnstartedPlannedRoute {
-                                    mapCapsuleButton(
-                                        title: "Clear Route",
-                                        icon: "xmark.circle.fill",
-                                        color: .red,
-                                        action: clearPlannedRoute
-                                    )
-                                }
-                            }
-                        }
-
-                        if timerActive {
-                            HStack(spacing: 8) {
-                                Image(systemName: "timer")
-                                    .foregroundColor(.orange)
-                                Text(timerString())
-                                    .font(.system(size: 14, weight: .bold, design: .monospaced))
-                                Button(action: { cancelTimer() }) {
-                                    Image(systemName: "xmark.circle.fill")
-                                        .foregroundColor(.red.opacity(0.8))
-                                }
-                            }
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 8)
-                            .background(.ultraThinMaterial)
-                            .cornerRadius(20)
-                            .shadow(color: .black.opacity(0.15), radius: 8)
-                        }
-                    }
-
-                    Spacer()
-
-                    Button(action: centerMapOnCurrentLocation) {
-                        Image(systemName: "location.fill")
-                            .font(.system(size: 18, weight: .semibold))
-                            .foregroundColor(.blue)
-                            .frame(width: 44, height: 44)
-                            .background(.ultraThinMaterial)
-                            .clipShape(Circle())
-                            .overlay(
-                                Circle()
-                                    .stroke(Color.white.opacity(0.25), lineWidth: 1)
-                            )
-                            .shadow(color: .black.opacity(0.18), radius: 8, x: 0, y: 3)
-                    }
-                    .accessibilityLabel(Text("My Location"))
-                }
-                .padding(.horizontal, 16)
-                .padding(.bottom, 24)
-            }
+            LocSimMapControls(
+                routeSimulator: routeSimulator,
+                scheduleManager: scheduleManager,
+                hasUnstartedPlannedRoute: hasUnstartedPlannedRoute,
+                timerActive: timerActive,
+                timerText: timerString(),
+                onToggleRoutePause: { routeSimulator.togglePause() },
+                onStopRoute: stopRouteFromMap,
+                onToggleScheduledPause: { scheduleManager.toggleActiveDaemonRoutePause() },
+                onStopScheduledRoute: stopScheduledRouteFromMap,
+                onShowScheduledLocations: { showScheduledLocations = true },
+                onStartRoute: startRouteFromMap,
+                onClearRoute: clearPlannedRoute,
+                onCancelTimer: cancelTimer,
+                onCenterLocation: centerMapOnCurrentLocation
+            )
         }
         .sheet(isPresented: $bookmarkSheetToggle) {
             BookMarkSlider(lat: $lat, long: $long)
@@ -811,32 +611,6 @@ struct LocSimView: View {
         )
     }
 
-    @ViewBuilder
-    private func mapCapsuleButton(
-        title: LocalizedStringKey,
-        icon: String,
-        color: Color,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            HStack(spacing: 6) {
-                Image(systemName: icon)
-                Text(title)
-                    .font(.system(size: 13, weight: .semibold))
-            }
-            .foregroundColor(color)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 9)
-            .background(.ultraThinMaterial)
-            .clipShape(Capsule())
-            .overlay(
-                Capsule()
-                    .stroke(color.opacity(0.35), lineWidth: 1)
-            )
-            .shadow(color: .black.opacity(0.15), radius: 8, x: 0, y: 3)
-        }
-    }
-
     private func startRouteFromMap() {
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
         if scheduleManager.daemonStatus?.activeRoute != nil {
@@ -917,7 +691,7 @@ struct LocSimView: View {
     private func focusActiveScheduledRouteOnMap() {
         showScheduledLocations = false
         syncScheduledRouteOverlay()
-        if let polyline = cachedScheduledRoutePolyline {
+        if let polyline = scheduledOverlay.polyline {
             frameMapToPolyline(polyline)
         } else if let moving = displayedMovingPosition {
             mapRegion = MKCoordinateRegion(
@@ -937,33 +711,12 @@ struct LocSimView: View {
     }
 
     private func syncScheduledRouteOverlay() {
-        guard let active = scheduleManager.daemonStatus?.activeRoute else {
-            if cachedScheduledRouteTaskID != nil || cachedScheduledRoutePolyline != nil {
-                cachedScheduledRouteTaskID = nil
-                cachedScheduledRoutePolyline = nil
-                autoFramedScheduledTaskID = nil
-                scheduledPolylineVersion += 1
-            }
-            return
-        }
-
-        if cachedScheduledRouteTaskID == active.taskID, cachedScheduledRoutePolyline != nil {
-            return
-        }
-
-        guard let uuid = UUID(uuidString: active.taskID) else { return }
-        let wgsCoords = scheduleManager.loadRouteCoordinates(for: uuid)
-        guard wgsCoords.count >= 2 else { return }
-
-        var mapCoords = wgsCoords.map { CoordTransform.wgs84ToMap($0, mode: .current) }
-        let polyline = MKPolyline(coordinates: &mapCoords, count: mapCoords.count)
-        cachedScheduledRouteTaskID = active.taskID
-        cachedScheduledRoutePolyline = polyline
-        scheduledPolylineVersion += 1
-
-        if autoFramedScheduledTaskID != active.taskID && !routeSimulator.isSimulating {
-            autoFramedScheduledTaskID = active.taskID
-            frameMapToPolyline(polyline)
+        if let polylineToFrame = scheduledOverlay.sync(
+            activeRoute: scheduleManager.daemonStatus?.activeRoute,
+            scheduleManager: scheduleManager,
+            isRouteSimulating: routeSimulator.isSimulating
+        ) {
+            frameMapToPolyline(polylineToFrame)
         }
     }
 
