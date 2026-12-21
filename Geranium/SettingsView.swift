@@ -121,7 +121,7 @@ struct SettingsView: View {
                             }, noCancel: true)
                         }
                         Text("UUID: \(appSettings.usrUUID)")
-                        Text("RootHelper: \(RootHelper.whatsthePath())")
+                        Text("RootHelper: \(DaemonClient.shared.helperPath)")
                     }
                 }
                 

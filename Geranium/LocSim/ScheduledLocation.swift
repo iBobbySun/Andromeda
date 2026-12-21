@@ -371,95 +371,13 @@ enum ScheduleConflictDetector {
     }
 }
 
-// MARK: - Daemon payload
-
-/// Wire format understood by `GeraniumRootHelper schedulefire`.
-struct DaemonSchedulePayload: Codable {
-    let id: String
-    let name: String
-    let enabled: Bool
-    let action: String
-    let latitude: Double
-    let longitude: Double
-    let altitude: Double
-    let repeatRule: String
-    let hour: Int
-    let minute: Int
-    let weekdays: [Int]
-    let year: Int?
-    let month: Int?
-    let day: Int?
-
-    // Scheduled route fields (present only when action == "simulateRoute").
-    let routeFile: String?
-    let routeSpeedMps: Double?
-    let routeSpeedMultiplier: Double?
-    let routeDuration: Double?
-    let routeTravelMode: String?
-    let routeStartName: String?
-    let routeEndName: String?
-    let stopOnArrival: Bool?
-
-    enum CodingKeys: String, CodingKey {
-        case id, name, enabled, action, latitude, longitude, altitude
-        case repeatRule = "repeat"
-        case hour, minute, weekdays, year, month, day
-        case routeFile, routeSpeedMps, routeSpeedMultiplier, routeDuration, routeTravelMode
-        case routeStartName, routeEndName, stopOnArrival
-    }
-
-    init(task: ScheduledLocation, calendar: Calendar) {
-        id = task.id.uuidString
-        name = task.name
-        enabled = task.isEnabled
-        action = task.action.rawValue
-        latitude = task.latitude
-        longitude = task.longitude
-        altitude = task.altitude
-        repeatRule = task.repeatRule.rawValue
-        hour = task.hour
-        minute = task.minute
-        weekdays = task.weekdays
-        if task.repeatRule == .once, let date = task.oneOffDate {
-            let components = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: date)
-            year = components.year
-            month = components.month
-            day = components.day
-        } else {
-            year = nil
-            month = nil
-            day = nil
-        }
-
-        if task.action == .simulateRoute {
-            routeFile = task.routeRelativeFilePath
-            routeSpeedMps = task.effectiveSpeedMps
-            routeSpeedMultiplier = task.resolvedSpeedMultiplier
-            routeDuration = task.effectiveDurationSeconds
-            routeTravelMode = task.resolvedTravelMode.rawValue
-            routeStartName = task.routeStartName
-            routeEndName = task.routeEndName
-            stopOnArrival = task.stopOnArrival
-        } else {
-            routeFile = nil
-            routeSpeedMps = nil
-            routeSpeedMultiplier = nil
-            routeDuration = nil
-            routeTravelMode = nil
-            routeStartName = nil
-            routeEndName = nil
-            stopOnArrival = nil
-        }
-    }
-}
-
 // MARK: - Manager
 
 final class ScheduledLocationManager: ObservableObject {
     static let shared = ScheduledLocationManager()
 
     static let daemonLabel = "com.son3ra1n.andromeda.scheduler"
-    static let requiredDaemonProtocolVersion = 4
+    static let requiredDaemonProtocolVersion = DaemonProtocol.currentVersion
 
     /// The App Group container is the one filesystem location shared by the
     /// app sandbox and the launchd daemon (important on RootHide, where the
@@ -476,45 +394,9 @@ final class ScheduledLocationManager: ObservableObject {
     static var stopRouteSignalPath: String { daemonDirectory + "/stop-route-signal" }
     static var routeControlPath: String { daemonDirectory + "/route-control.json" }
 
-    struct DaemonHeartbeatInfo: Equatable {
-        let pid: Int?
-        let protocolVersion: Int
-        let timestamp: Date?
-    }
-
-    struct ActiveDaemonRoute: Equatable {
-        let taskID: String
-        let taskName: String
-        let startName: String
-        let endName: String
-        let travelMode: String?
-        let startedAt: Date?
-        let estimatedEndAt: Date?
-        let progress: Double
-        let speedMultiplier: Double
-        let speedMps: Double
-        let traveledDistance: Double?
-        let totalDistance: Double?
-        let stopOnArrival: Bool
-        let isPaused: Bool
-        let currentLatitude: Double?
-        let currentLongitude: Double?
-
-        var resolvedTravelMode: TravelMode {
-            travelMode.flatMap(TravelMode.init(rawValue:)) ?? .driving
-        }
-    }
-
-    struct DaemonStatus {
-        var lastRunAt: Date?
-        var lastAction: String?
-        var lastTaskName: String?
-        var lastResult: String?
-        var lastLatitude: Double?
-        var lastLongitude: Double?
-        var lastFiredByID: [String: Date]
-        var activeRoute: ActiveDaemonRoute?
-    }
+    typealias DaemonHeartbeatInfo = DaemonHeartbeatInfoPayload
+    typealias ActiveDaemonRoute = DaemonActiveRoute
+    typealias DaemonStatus = DaemonStatusPayload
 
     struct CatchUp {
         let task: ScheduledLocation
@@ -814,7 +696,7 @@ final class ScheduledLocationManager: ObservableObject {
         if stopSimulation {
             setLastLocalStopAt(now)
         }
-        writeStopRouteSignal("stop")
+        writeStopRouteSignal(.stop)
         if stopSimulation {
             SimulationService.stop()
         }
@@ -833,7 +715,7 @@ final class ScheduledLocationManager: ObservableObject {
         pendingSpeedOverride = nil
         pendingPauseOverride = nil
         if sendDaemonSignal {
-            writeStopRouteSignal("stop")
+            writeStopRouteSignal(.stop)
         }
         clearActiveRouteOptimistically(stoppedSimulation: true)
     }
@@ -844,7 +726,7 @@ final class ScheduledLocationManager: ObservableObject {
         pendingStopAt = now
         pendingSpeedOverride = nil
         pendingPauseOverride = nil
-        writeStopRouteSignal("yield")
+        writeStopRouteSignal(.yield)
         clearActiveRouteOptimistically(stoppedSimulation: false)
     }
 
@@ -856,11 +738,7 @@ final class ScheduledLocationManager: ObservableObject {
     func setActiveDaemonRoutePaused(_ paused: Bool) {
         guard var status = daemonStatus, let current = status.activeRoute else { return }
         let now = Date()
-        writeRouteControl([
-            "taskID": current.taskID,
-            "paused": paused,
-            "timestamp": Self.isoString(now)
-        ])
+        writeRouteControl(.pause(taskID: current.taskID, paused: paused, timestamp: Self.isoString(now)))
         pendingPauseOverride = (
             taskID: current.taskID,
             isPaused: paused,
@@ -899,14 +777,14 @@ final class ScheduledLocationManager: ObservableObject {
         let stopOnArrival = existingTask?.stopOnArrival ?? daemonStatus?.activeRoute?.stopOnArrival ?? false
         let taskName = existingTask?.name ?? daemonStatus?.activeRoute?.taskName ?? ""
 
-        writeRouteControl([
-            "taskID": taskID.uuidString,
-            "speedMultiplier": clamped,
-            "speedMps": effectiveSpeed,
-            "stopOnArrival": stopOnArrival,
-            "taskName": taskName,
-            "timestamp": Self.isoString(Date())
-        ])
+        writeRouteControl(.speed(
+            taskID: taskID.uuidString,
+            speedMultiplier: clamped,
+            speedMps: effectiveSpeed,
+            stopOnArrival: stopOnArrival,
+            taskName: taskName,
+            timestamp: Self.isoString(Date())
+        ))
 
         applyOptimisticRouteSettings(
             taskID: taskID.uuidString,
@@ -934,14 +812,14 @@ final class ScheduledLocationManager: ObservableObject {
         let clamped = (task.resolvedSpeedMultiplier * 10.0).rounded() / 10.0
         let effectiveSpeed = SpeedModel.effectiveSpeed(mode: task.resolvedTravelMode, speedMultiplier: clamped)
 
-        writeRouteControl([
-            "taskID": task.id.uuidString,
-            "speedMultiplier": clamped,
-            "speedMps": effectiveSpeed,
-            "stopOnArrival": task.stopOnArrival,
-            "taskName": task.name,
-            "timestamp": Self.isoString(Date())
-        ])
+        writeRouteControl(.speed(
+            taskID: task.id.uuidString,
+            speedMultiplier: clamped,
+            speedMps: effectiveSpeed,
+            stopOnArrival: task.stopOnArrival,
+            taskName: task.name,
+            timestamp: Self.isoString(Date())
+        ))
 
         applyOptimisticRouteSettings(
             taskID: task.id.uuidString,
@@ -1031,22 +909,30 @@ final class ScheduledLocationManager: ObservableObject {
         daemonStatus = status
     }
 
-    private func writeRouteControl(_ payload: [String: Any]) {
-        try? FileManager.default.createDirectory(
-            atPath: Self.daemonDirectory,
-            withIntermediateDirectories: true
-        )
-        guard let data = try? JSONSerialization.data(withJSONObject: payload, options: []) else { return }
-        try? data.write(to: URL(fileURLWithPath: Self.routeControlPath), options: .atomic)
+    private func writeRouteControl(_ payload: DaemonRouteControlPayload) {
+        do {
+            try FileManager.default.createDirectory(
+                atPath: Self.daemonDirectory,
+                withIntermediateDirectories: true
+            )
+            let data = try JSONEncoder().encode(payload)
+            try data.write(to: URL(fileURLWithPath: Self.routeControlPath), options: .atomic)
+        } catch {
+            StorageLog.logger.error("Failed to write route control: \(error.localizedDescription, privacy: .public)")
+        }
     }
 
-    private func writeStopRouteSignal(_ command: String) {
-        try? FileManager.default.createDirectory(
-            atPath: Self.daemonDirectory,
-            withIntermediateDirectories: true
-        )
-        let data = Data(command.utf8)
-        try? data.write(to: URL(fileURLWithPath: Self.stopRouteSignalPath), options: .atomic)
+    private func writeStopRouteSignal(_ command: DaemonStopRouteCommand) {
+        do {
+            try FileManager.default.createDirectory(
+                atPath: Self.daemonDirectory,
+                withIntermediateDirectories: true
+            )
+            let data = Data(command.rawValue.utf8)
+            try data.write(to: URL(fileURLWithPath: Self.stopRouteSignalPath), options: .atomic)
+        } catch {
+            StorageLog.logger.error("Failed to write stop route signal: \(error.localizedDescription, privacy: .public)")
+        }
     }
 
     private func clearActiveRouteOptimistically(stoppedSimulation: Bool) {
@@ -1127,14 +1013,13 @@ final class ScheduledLocationManager: ObservableObject {
 
     private static func readHeartbeatInfo() -> DaemonHeartbeatInfo? {
         guard let data = FileManager.default.contents(atPath: daemonHeartbeatPath),
-              let dict = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+              let file = try? JSONDecoder().decode(DaemonHeartbeatFile.self, from: data) else {
             return nil
         }
-        let pid = (dict["pid"] as? NSNumber)?.intValue
-        let version = (dict["protocolVersion"] as? NSNumber)?.intValue ?? 1
-        let time = (dict["time"] as? String).flatMap(Self.parseISO)
+        let version = file.protocolVersion ?? 1
+        let time = file.time.flatMap(Self.parseISO)
             ?? ((try? FileManager.default.attributesOfItem(atPath: daemonHeartbeatPath))?[.modificationDate] as? Date)
-        return DaemonHeartbeatInfo(pid: pid, protocolVersion: version, timestamp: time)
+        return DaemonHeartbeatInfo(pid: file.pid, protocolVersion: version, timestamp: time)
     }
 
     private static func heartbeatIsFresh() -> Bool {
@@ -1147,8 +1032,8 @@ final class ScheduledLocationManager: ObservableObject {
 
     private static func heartbeatProtocolVersion() -> Int {
         guard let data = FileManager.default.contents(atPath: daemonHeartbeatPath),
-              let dict = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let version = dict["protocolVersion"] as? Int else {
+              let file = try? JSONDecoder().decode(DaemonHeartbeatFile.self, from: data),
+              let version = file.protocolVersion else {
             return 1
         }
         return version
@@ -1164,7 +1049,7 @@ final class ScheduledLocationManager: ObservableObject {
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
         // Reinstall when the bundled helper binary itself changes (e.g. a
         // development rebuild with the same marketing version).
-        let helperPath = RootHelper.whatsthePath()
+        let helperPath = DaemonClient.shared.helperPath
         let attributes = try? FileManager.default.attributesOfItem(atPath: helperPath)
         let helperSize = (attributes?[.size] as? NSNumber)?.int64Value ?? 0
         let helperDate = (attributes?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0
@@ -1181,7 +1066,7 @@ final class ScheduledLocationManager: ObservableObject {
             guard let self = self else { return }
             let calendar = Calendar.current
             let tempDir = FileManager.default.temporaryDirectory
-            let helperPath = RootHelper.whatsthePath()
+            let helperPath = DaemonClient.shared.helperPath
 
             // 1. Hand the schedules to the daemon through the shared App
             //    Group container (writable by the app, readable by launchd).
@@ -1235,17 +1120,17 @@ final class ScheduledLocationManager: ObservableObject {
                     message = String(localized: "Daemon running")
                 }
             } else if schedulable.isEmpty {
-                let code = RootHelper.uninstallScheduleDaemon(label: Self.daemonLabel)
+                let result = DaemonClient.shared.uninstallScheduleDaemon(label: Self.daemonLabel)
                 installed = false
-                cleanupSucceeded = (code == 0)
-                if code == 0 {
+                cleanupSucceeded = result.succeeded
+                if result.succeeded {
                     if message.isEmpty {
                         message = String(localized: "No enabled tasks; daemon removed")
                     }
                 } else {
                     message = String(
                         format: String(localized: "Failed to remove daemon (code %d)"),
-                        code
+                        Int(result.exitCode)
                     )
                 }
             } else {
@@ -1253,17 +1138,17 @@ final class ScheduledLocationManager: ObservableObject {
                 let plistURL = tempDir.appendingPathComponent("andromeda_scheduler.plist")
                 do {
                     try plist.write(to: plistURL, atomically: true, encoding: .utf8)
-                    let code = RootHelper.installScheduleDaemon(
+                    let result = DaemonClient.shared.installScheduleDaemon(
                         helperPath: helperPath,
                         plistPath: plistURL.path,
                         label: Self.daemonLabel
                     )
-                    installed = (code == 0)
+                    installed = result.succeeded
                     message = installed
                         ? String(localized: "Daemon installed")
                         : String(
                             format: String(localized: "Daemon install failed (code %d)"),
-                            code
+                            Int(result.exitCode)
                         )
                 } catch {
                     message = String(localized: "Failed to write daemon plist")
@@ -1533,7 +1418,7 @@ final class ScheduledLocationManager: ObservableObject {
 
         let timestamp = Self.isoString(candidate)
         DispatchQueue.global(qos: .utility).async {
-            _ = RootHelper.seedScheduledTask(id: task.id.uuidString, timestamp: timestamp)
+            _ = DaemonClient.shared.seedScheduledTask(id: task.id.uuidString, timestamp: timestamp)
         }
     }
 

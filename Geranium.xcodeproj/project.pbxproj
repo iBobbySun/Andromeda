@@ -63,7 +63,6 @@
 		799488A62B347E2C00AFFDCF /* LocSimManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 799488A52B347E2C00AFFDCF /* LocSimManager.swift */; };
 		799D42462B553AF1001867E0 /* CustomPaths.swift in Sources */ = {isa = PBXBuildFile; fileRef = 799D42452B553AF1001867E0 /* CustomPaths.swift */; };
 		79AEFBBD2B2CBC6B0074EC34 /* ProgressBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79AEFBBC2B2CBC6B0074EC34 /* ProgressBar.swift */; };
-		79BA958A2B30D91600380D83 /* RootHelperMan.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79BA95892B30D91600380D83 /* RootHelperMan.swift */; };
 		79C28EF72B3F5C7100050A42 /* ByeTimeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79C28EF62B3F5C7100050A42 /* ByeTimeView.swift */; };
 		79C28EF92B3F5ED800050A42 /* ByeTimeHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79C28EF82B3F5ED800050A42 /* ByeTimeHelper.swift */; };
 		79D7891D2B41BDE700FEBD32 /* Bouquet.png in Resources */ = {isa = PBXBuildFile; fileRef = 79D7891C2B41BDE700FEBD32 /* Bouquet.png */; };
@@ -96,6 +95,8 @@
 		C0DE70030000000000000003 /* LocSimSearchOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE70030000000000000002 /* LocSimSearchOverlay.swift */; };
 		C0DE70050000000000000004 /* LocSimMapControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE70050000000000000003 /* LocSimMapControls.swift */; };
 		C0DE70070000000000000005 /* AppNavigationContainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE70070000000000000004 /* AppNavigationContainer.swift */; };
+		C0DE80040000000000000004 /* DaemonClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE80020000000000000002 /* DaemonClient.swift */; };
+		C0DE80050000000000000005 /* DaemonProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE80030000000000000003 /* DaemonProtocol.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -186,7 +187,6 @@
 		799488A72B347E2F00AFFDCF /* LocSimPrivateHeaders.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = LocSimPrivateHeaders.h; sourceTree = "<group>"; };
 		799D42452B553AF1001867E0 /* CustomPaths.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CustomPaths.swift; sourceTree = "<group>"; };
 		79AEFBBC2B2CBC6B0074EC34 /* ProgressBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressBar.swift; sourceTree = "<group>"; };
-		79BA95892B30D91600380D83 /* RootHelperMan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootHelperMan.swift; sourceTree = "<group>"; };
 		79C28EF62B3F5C7100050A42 /* ByeTimeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ByeTimeView.swift; sourceTree = "<group>"; };
 		79C28EF82B3F5ED800050A42 /* ByeTimeHelper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ByeTimeHelper.swift; sourceTree = "<group>"; };
 		79D7891C2B41BDE700FEBD32 /* Bouquet.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = Bouquet.png; sourceTree = "<group>"; };
@@ -252,6 +252,8 @@
 		C0DE70030000000000000002 /* LocSimSearchOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocSimSearchOverlay.swift; sourceTree = "<group>"; };
 		C0DE70050000000000000003 /* LocSimMapControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocSimMapControls.swift; sourceTree = "<group>"; };
 		C0DE70070000000000000004 /* AppNavigationContainer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppNavigationContainer.swift; sourceTree = "<group>"; };
+		C0DE80020000000000000002 /* DaemonClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DaemonClient.swift; sourceTree = "<group>"; };
+		C0DE80030000000000000003 /* DaemonProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DaemonProtocol.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -417,6 +419,7 @@
 				C0DE20020000000000000002 /* Storage */,
 				C0DE10020000000000000002 /* Settings */,
 				C0DE40010000000000000001 /* Location */,
+				C0DE80010000000000000001 /* Daemon */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -428,6 +431,15 @@
 				C0DE10040000000000000004 /* SettingsSnapshot.swift */,
 			);
 			path = Settings;
+			sourceTree = "<group>";
+		};
+		C0DE80010000000000000001 /* Daemon */ = {
+			isa = PBXGroup;
+			children = (
+				C0DE80020000000000000002 /* DaemonClient.swift */,
+				C0DE80030000000000000003 /* DaemonProtocol.swift */,
+			);
+			path = Daemon;
 			sourceTree = "<group>";
 		};
 		C0DE40010000000000000001 /* Location */ = {
@@ -491,7 +503,6 @@
 			children = (
 				FAA457222B26654700FC7287 /* Addon.swift */,
 				791820992B31F109007EEC24 /* LogHelper.swift */,
-				79BA95892B30D91600380D83 /* RootHelperMan.swift */,
 				FAA4570E2B2661D200FC7287 /* TrollStore */,
 				C0DE70070000000000000004 /* AppNavigationContainer.swift */,
 			);
@@ -796,7 +807,6 @@
 				7989FD0A2B348A0200FBAB8D /* BookMarkHelper.swift in Sources */,
 				FAA456D52B265FEA00FC7287 /* GeraniumApp.swift in Sources */,
 				79AEFBBD2B2CBC6B0074EC34 /* ProgressBar.swift in Sources */,
-				79BA958A2B30D91600380D83 /* RootHelperMan.swift in Sources */,
 				FAA457302B2666F300FC7287 /* CleanerView.swift in Sources */,
 				79C28EF92B3F5ED800050A42 /* ByeTimeHelper.swift in Sources */,
 				799D42462B553AF1001867E0 /* CustomPaths.swift in Sources */,
@@ -818,6 +828,8 @@
 				C0DE70030000000000000003 /* LocSimSearchOverlay.swift in Sources */,
 				C0DE70050000000000000004 /* LocSimMapControls.swift in Sources */,
 				C0DE70070000000000000005 /* AppNavigationContainer.swift in Sources */,
+				C0DE80040000000000000004 /* DaemonClient.swift in Sources */,
+				C0DE80050000000000000005 /* DaemonProtocol.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

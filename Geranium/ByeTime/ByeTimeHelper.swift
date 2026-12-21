@@ -14,11 +14,10 @@ let STString = "/var/mobile/Library/Preferences/com.apple.ScreenTimeAgent.plist"
 let STBckPath = "/var/mobile/Library/Preferences/com.apple.ScreenTimeAgent.gerackup"
 
 func DisableScreenTime(screentimeagentd: Bool, usagetrackingd: Bool, homed: Bool, familycircled: Bool){
-    var result = ""
     // Backuping ScreenTime preferences if they exists.
     if !FileManager.default.fileExists(atPath: STBckPath) {
-        result = RootHelper.copy(from: STPath, to: URL(fileURLWithPath: STBckPath))
-        if result != "0" {
+        let copyResult = DaemonClient.shared.copy(from: STPath, to: URL(fileURLWithPath: STBckPath))
+        if !copyResult.succeeded {
             do {
                 try FileManager.default.copyItem(at: STPath, to: URL(fileURLWithPath: STBckPath))
             }
@@ -29,8 +28,8 @@ func DisableScreenTime(screentimeagentd: Bool, usagetrackingd: Bool, homed: Bool
     }
     
     // Removing Screen Time preferences
-    result = RootHelper.removeItem(at: STPath)
-    if result != "0" {
+    let removeResult1 = DaemonClient.shared.removeItem(at: STPath)
+    if !removeResult1.succeeded {
         do {
             try FileManager.default.removeItem(at: STPath)
         }
@@ -55,8 +54,8 @@ func DisableScreenTime(screentimeagentd: Bool, usagetrackingd: Bool, homed: Bool
     
     // Remove ScreenTime preferences if STA respawned it (STA= ScreenTimeAgent)
     if !FileManager.default.fileExists(atPath: STBckPath) {
-        result = RootHelper.removeItem(at: STPath)
-        if result != "0" {
+        let removeResult2 = DaemonClient.shared.removeItem(at: STPath)
+        if !removeResult2.succeeded {
             do {
                 try FileManager.default.removeItem(at: STPath)
             }
@@ -119,19 +118,19 @@ func enableBack() {
 
 func doStuff() {
     let entriesToRemove = ["com.apple.familycircled", "com.apple.UsageTrackingAgent", "com.apple.ScreenTimeAgent", "com.apple.homed"]
-    RootHelper.removeItem(at: URL(fileURLWithPath: "/var/mobile/Documents/disabled.plist"))
-    RootHelper.copy(from: URL(fileURLWithPath: "/var/db/com.apple.xpc.launchd/disabled.plist"), to: URL(fileURLWithPath: "/var/mobile/Documents/disabled.plist"))
-    RootHelper.setPermission(url: URL(fileURLWithPath: "/var/mobile/Documents/disabled.plist"))
+    DaemonClient.shared.removeItem(at: URL(fileURLWithPath: "/var/mobile/Documents/disabled.plist"))
+    DaemonClient.shared.copy(from: URL(fileURLWithPath: "/var/db/com.apple.xpc.launchd/disabled.plist"), to: URL(fileURLWithPath: "/var/mobile/Documents/disabled.plist"))
+    DaemonClient.shared.setPermission(url: URL(fileURLWithPath: "/var/mobile/Documents/disabled.plist"))
     if var plist = try? readPlist(atPath: "/var/mobile/Documents/disabled.plist") {
         removeEntriesFromPlistArray(plist, entriesToRemove: entriesToRemove, arrayKey: "")
         try? writePlist(plist, toPath: "/var/mobile/Documents/disabled.plist")
     } else {
         sendLog("ST_REENABLE_ERR_PLIST")
     }
-    RootHelper.removeItem(at: URL(fileURLWithPath: "/var/db/com.apple.xpc.launchd/disabled.plist"))
-    RootHelper.move(from: URL(fileURLWithPath :"/var/mobile/Documents/disabled.plist"), to: URL(fileURLWithPath: "/var/db/com.apple.xpc.launchd/disabled.plist"))
-    RootHelper.removeItem(at: URL(fileURLWithPath: "/var/mobile/Documents/disabled.plist"))
-    RootHelper.setDaemonPermission(url: URL(fileURLWithPath: "/var/db/com.apple.xpc.launchd/disabled.plist"))
+    DaemonClient.shared.removeItem(at: URL(fileURLWithPath: "/var/db/com.apple.xpc.launchd/disabled.plist"))
+    DaemonClient.shared.move(from: URL(fileURLWithPath :"/var/mobile/Documents/disabled.plist"), to: URL(fileURLWithPath: "/var/db/com.apple.xpc.launchd/disabled.plist"))
+    DaemonClient.shared.removeItem(at: URL(fileURLWithPath: "/var/mobile/Documents/disabled.plist"))
+    DaemonClient.shared.setDaemonPermission(url: URL(fileURLWithPath: "/var/db/com.apple.xpc.launchd/disabled.plist"))
     UIApplication.shared.alert(title:"Done !", body:"Please manually reboot your device", withButton: false)
 }
 
