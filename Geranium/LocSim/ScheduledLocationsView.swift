@@ -41,7 +41,12 @@ struct ScheduledLocationsView: View {
     @State private var pendingToggleSuggestedStart: (hour: Int, minute: Int, oneOffDate: Date?)?
     @State private var showToggleConflictDialog = false
 
-    private let stateRefreshTimer = Timer.publish(every: 3, on: .main, in: .common).autoconnect()
+    // Live speed slider state for the currently executing daemon route.
+    @State private var activeSpeedDraft: Double = 1.0
+    @State private var activeSpeedTaskID: String = ""
+    @State private var isDraggingActiveSpeed: Bool = false
+
+    private let stateRefreshTimer = Timer.publish(every: 2, on: .main, in: .common).autoconnect()
 
     var body: some View {
         NavigationView {
@@ -161,6 +166,17 @@ struct ScheduledLocationsView: View {
                     }
 
                     Button(String(localized: "Disable Conflicting & Enable"), role: .destructive) {
+                        if let runningConflict = pendingToggleConflicts.first(where: { manager.isTaskRunning($0.conflictingTask.id) }) {
+                            clearPendingToggleConflict()
+                            UIApplication.shared.alert(
+                                title: String(localized: "Task Running"),
+                                body: String(
+                                    format: String(localized: "\"%@\" is currently running. Please manually stop it first before disabling it."),
+                                    runningConflict.conflictingTask.name
+                                )
+                            )
+                            return
+                        }
                         let ids = pendingToggleConflicts.map { $0.conflictingTask.id }
                         manager.setEnabled(id: task.id, enabled: true, disablingIDs: ids)
                         clearPendingToggleConflict()
@@ -180,6 +196,7 @@ struct ScheduledLocationsView: View {
                 ScheduledLocationEditor(
                     task: nil,
                     existingTasks: manager.tasks,
+                    isRunningTask: false,
                     currentLat: currentLat,
                     currentLong: currentLong,
                     hasActiveLocation: hasActiveLocation,
@@ -192,17 +209,24 @@ struct ScheduledLocationsView: View {
                 ScheduledLocationEditor(
                     task: task,
                     existingTasks: manager.tasks,
+                    isRunningTask: manager.isTaskRunning(task.id),
                     currentLat: currentLat,
                     currentLong: currentLong,
                     hasActiveLocation: hasActiveLocation,
                     currentAltitude: currentAltitude,
                     onSave: { updated, routeCoords, disablingIDs in
+                        let wasRunning = manager.isTaskRunning(updated.id)
                         manager.upsert(updated, routeCoordinates: routeCoords, disablingIDs: disablingIDs)
+                        if wasRunning {
+                            manager.updateActiveDaemonRouteSettings(task: updated)
+                        }
                     }
                 )
             case .batchImport:
                 ScheduledBatchImportView(
                     existingTasks: manager.tasks,
+                    hasRunningTask: manager.daemonStatus?.activeRoute != nil,
+                    runningTaskName: manager.daemonStatus?.activeRoute?.taskName,
                     onImport: { items, replaceExisting in
                         manager.batchImport(items, replaceExisting: replaceExisting)
                     }
@@ -215,8 +239,14 @@ struct ScheduledLocationsView: View {
 
     @ViewBuilder
     private func activeRouteSection(_ active: ScheduledLocationManager.ActiveDaemonRoute) -> some View {
+        let displayedMultiplier = (isDraggingActiveSpeed && activeSpeedTaskID == active.taskID)
+            ? activeSpeedDraft
+            : active.speedMultiplier
+        let projectedEnd = manager.projectedEndDate(for: active, atSpeedMultiplier: displayedMultiplier)
+        let overlapWarning = manager.overlappingUpcomingTask(for: active, projectedEnd: projectedEnd)
+
         Section(header: Text("Active Scheduled Route")) {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 10) {
                 HStack {
                     Image(systemName: "location.north.line.fill")
                         .foregroundColor(.green)
@@ -240,15 +270,70 @@ struct ScheduledLocationsView: View {
                 ProgressView(value: active.progress)
                     .progressViewStyle(LinearProgressViewStyle(tint: .green))
 
-                HStack {
-                    if let end = active.estimatedEndAt {
-                        Text(String(
-                            format: String(localized: "ETA: %@"),
-                            ScheduledLocation.timeFormatter.string(from: end)
-                        ))
-                        .font(.caption)
-                        .foregroundColor(.secondary)
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text("Speed")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                        Spacer()
+                        Text("\(String(format: "%.1f", displayedMultiplier))x (\(active.resolvedTravelMode.formattedSpeed(multiplier: displayedMultiplier)))")
+                            .font(.caption.monospacedDigit().weight(.medium))
+                            .foregroundColor(.primary)
                     }
+
+                    Slider(
+                        value: Binding(
+                            get: {
+                                if isDraggingActiveSpeed && activeSpeedTaskID == active.taskID {
+                                    return activeSpeedDraft
+                                }
+                                return active.speedMultiplier
+                            },
+                            set: { newValue in
+                                let rounded = (newValue * 10.0).rounded() / 10.0
+                                activeSpeedTaskID = active.taskID
+                                activeSpeedDraft = rounded
+                                if !isDraggingActiveSpeed, let uuid = UUID(uuidString: active.taskID) {
+                                    manager.updateActiveDaemonRouteSpeed(taskID: uuid, speedMultiplier: rounded)
+                                }
+                            }
+                        ),
+                        in: 0.1...10.0,
+                        step: 0.1,
+                        onEditingChanged: { editing in
+                            isDraggingActiveSpeed = editing
+                            activeSpeedTaskID = active.taskID
+                            if editing {
+                                activeSpeedDraft = active.speedMultiplier
+                            } else if let uuid = UUID(uuidString: active.taskID) {
+                                manager.updateActiveDaemonRouteSpeed(taskID: uuid, speedMultiplier: activeSpeedDraft)
+                            }
+                        }
+                    )
+                }
+
+                if let overlap = overlapWarning {
+                    HStack(alignment: .top, spacing: 6) {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .font(.caption2)
+                            .foregroundColor(.orange)
+                        Text(String(
+                            format: String(localized: "Will overlap with \"%@\" (%@); the newer task will take over when due."),
+                            overlap.task.name,
+                            ScheduledLocation.timeFormatter.string(from: overlap.fireDate)
+                        ))
+                        .font(.caption2)
+                        .foregroundColor(.orange)
+                    }
+                }
+
+                HStack {
+                    Text(String(
+                        format: String(localized: "ETA: %@"),
+                        ScheduledLocation.timeFormatter.string(from: projectedEnd)
+                    ))
+                    .font(.caption.monospacedDigit())
+                    .foregroundColor(.secondary)
                     Spacer()
                     Button(role: .destructive) {
                         manager.stopActiveDaemonRoute(stopSimulation: true)
@@ -434,7 +519,8 @@ struct ScheduledLocationsView: View {
                         .font(.caption)
                     Text(task.repeatDescription)
                         .font(.caption)
-                    if let next = task.nextFireDate() {
+                    if task.isEnabled && task.repeatRule != .once && !isRunning,
+                       let next = task.nextFireDate() {
                         Text("·")
                             .font(.caption)
                             .foregroundColor(.secondary)
@@ -464,7 +550,7 @@ struct ScheduledLocationsView: View {
         .opacity(task.isEnabled ? 1 : 0.55)
         .swipeActions(edge: .trailing) {
             Button(role: .destructive) {
-                manager.delete(id: task.id)
+                handleDelete(task: task)
             } label: {
                 Label("Delete", systemImage: "trash")
             }
@@ -482,17 +568,35 @@ struct ScheduledLocationsView: View {
                 Label("Edit", systemImage: "pencil")
             }
             Button(role: .destructive) {
-                manager.delete(id: task.id)
+                handleDelete(task: task)
             } label: {
                 Label("Delete", systemImage: "trash")
             }
         }
     }
 
-    // MARK: - Toggle conflict guard
+    // MARK: - Toggle & delete guards
+
+    private func handleDelete(task: ScheduledLocation) {
+        if manager.isTaskRunning(task.id) {
+            UIApplication.shared.alert(
+                title: String(localized: "Task Running"),
+                body: String(localized: "This scheduled task is currently running. Please manually stop the active route first before deleting it.")
+            )
+            return
+        }
+        manager.delete(id: task.id)
+    }
 
     private func handleToggle(task: ScheduledLocation, enabled: Bool) {
         guard enabled else {
+            if manager.isTaskRunning(task.id) {
+                UIApplication.shared.alert(
+                    title: String(localized: "Task Running"),
+                    body: String(localized: "This scheduled task is currently running. Please manually stop the active route first before turning it off.")
+                )
+                return
+            }
             manager.setEnabled(id: task.id, enabled: false)
             return
         }
@@ -604,6 +708,7 @@ struct ScheduledLocationEditor: View {
 
     let task: ScheduledLocation?
     let existingTasks: [ScheduledLocation]
+    let isRunningTask: Bool
     let currentLat: Double
     let currentLong: Double
     let hasActiveLocation: Bool
@@ -676,6 +781,7 @@ struct ScheduledLocationEditor: View {
     init(
         task: ScheduledLocation?,
         existingTasks: [ScheduledLocation],
+        isRunningTask: Bool = false,
         currentLat: Double,
         currentLong: Double,
         hasActiveLocation: Bool,
@@ -684,6 +790,7 @@ struct ScheduledLocationEditor: View {
     ) {
         self.task = task
         self.existingTasks = existingTasks
+        self.isRunningTask = isRunningTask
         self.currentLat = currentLat
         self.currentLong = currentLong
         self.hasActiveLocation = hasActiveLocation
@@ -766,6 +873,19 @@ struct ScheduledLocationEditor: View {
     var body: some View {
         NavigationView {
             Form {
+                if isRunningTask {
+                    Section {
+                        HStack(alignment: .top, spacing: 10) {
+                            Image(systemName: "info.circle.fill")
+                                .foregroundColor(.blue)
+                            Text("This scheduled route is currently running. Only the name, speed, and stop-on-arrival setting can be modified now. Stop the task first to edit points, travel mode, or schedule time.")
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                        }
+                        .padding(.vertical, 2)
+                    }
+                }
+
                 Section(header: Text("Task")) {
                     TextField("Name (e.g. Office)", text: $name)
                     Picker("Action", selection: $action) {
@@ -774,12 +894,15 @@ struct ScheduledLocationEditor: View {
                         }
                     }
                     .pickerStyle(.segmented)
+                    .disabled(isRunningTask)
                 }
 
                 if action == .setLocation {
                     locationSection
                 } else if action == .simulateRoute {
                     routePointsSection
+                        .disabled(isRunningTask)
+                        .opacity(isRunningTask ? 0.6 : 1.0)
                     routeModeSection
                     if routeStartCoord != nil && routeEndCoord != nil {
                         routePreviewSection
@@ -793,24 +916,37 @@ struct ScheduledLocationEditor: View {
                         }
                     }
                     .pickerStyle(.segmented)
+                    .disabled(isRunningTask)
 
                     if repeatRule == .once {
-                        DatePicker(
-                            "Date & Time",
-                            selection: $oneOffDate,
-                            in: Date()...,
-                            displayedComponents: [.date, .hourAndMinute]
-                        )
+                        if isRunningTask || task != nil {
+                            DatePicker(
+                                "Date & Time",
+                                selection: $oneOffDate,
+                                displayedComponents: [.date, .hourAndMinute]
+                            )
+                            .disabled(isRunningTask)
+                        } else {
+                            DatePicker(
+                                "Date & Time",
+                                selection: $oneOffDate,
+                                in: Date()...,
+                                displayedComponents: [.date, .hourAndMinute]
+                            )
+                        }
                     } else {
                         DatePicker(
                             "Time",
                             selection: $time,
                             displayedComponents: .hourAndMinute
                         )
+                        .disabled(isRunningTask)
                     }
 
                     if repeatRule == .weekly {
                         weekdaySelector
+                            .disabled(isRunningTask)
+                            .opacity(isRunningTask ? 0.6 : 1.0)
                     }
 
                     if action == .simulateRoute {
@@ -830,7 +966,9 @@ struct ScheduledLocationEditor: View {
                                 .keyboardType(.numbersAndPunctuation)
                                 .multilineTextAlignment(.trailing)
                                 .frame(width: 100)
+                                .disabled(isRunningTask)
                         }
+                        .opacity(isRunningTask ? 0.6 : 1.0)
                     }
                 }
 
@@ -871,6 +1009,21 @@ struct ScheduledLocationEditor: View {
                     }
 
                     Button(String(localized: "Disable Conflicting & Save"), role: .destructive) {
+                        if let runningConflict = pendingSaveConflicts.first(where: {
+                            ScheduledLocationManager.shared.isTaskRunning($0.conflictingTask.id)
+                        }) {
+                            pendingSaveCandidate = nil
+                            pendingSaveConflicts = []
+                            pendingSaveSuggestedStart = nil
+                            UIApplication.shared.alert(
+                                title: String(localized: "Task Running"),
+                                body: String(
+                                    format: String(localized: "\"%@\" is currently running. Please manually stop it first before disabling it."),
+                                    runningConflict.conflictingTask.name
+                                )
+                            )
+                            return
+                        }
                         let ids = pendingSaveConflicts.map { $0.conflictingTask.id }
                         commitSave(candidate, disablingIDs: ids)
                     }
@@ -1269,6 +1422,8 @@ struct ScheduledLocationEditor: View {
                 }
             }
             .padding(.vertical, 2)
+            .disabled(isRunningTask)
+            .opacity(isRunningTask ? 0.6 : 1.0)
 
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
@@ -1351,13 +1506,15 @@ struct ScheduledLocationEditor: View {
                             .font(.caption.monospacedDigit())
                             .foregroundColor(.secondary)
                         Spacer()
-                        Button {
-                            calculateRoutes()
-                        } label: {
-                            Label("Recalculate", systemImage: "arrow.clockwise")
-                                .font(.caption)
+                        if !isRunningTask {
+                            Button {
+                                calculateRoutes()
+                            } label: {
+                                Label("Recalculate", systemImage: "arrow.clockwise")
+                                    .font(.caption)
+                            }
+                            .buttonStyle(.borderless)
                         }
-                        .buttonStyle(.borderless)
                     }
                 }
                 .padding(.vertical, 2)
@@ -1777,35 +1934,36 @@ struct ScheduledLocationEditor: View {
     }
 
     private func save() {
+        let noticeTitle = String(localized: "Notice")
         if action == .setLocation && !hasCoordinate {
-            UIApplication.shared.alert(body: String(localized: "Please select a location first."))
+            UIApplication.shared.alert(title: noticeTitle, body: String(localized: "Please select a location first."))
             return
         }
         if action == .simulateRoute {
             if isCalculatingRoute {
-                UIApplication.shared.alert(body: String(localized: "Please wait for route calculation to finish."))
+                UIApplication.shared.alert(title: noticeTitle, body: String(localized: "Please wait for route calculation to finish."))
                 return
             }
             guard routeStartCoord != nil, routeEndCoord != nil else {
-                UIApplication.shared.alert(body: String(localized: "Please select both a start point and a destination."))
+                UIApplication.shared.alert(title: noticeTitle, body: String(localized: "Please select both a start point and a destination."))
                 return
             }
             guard routeCoordinates.count >= 2 else {
-                UIApplication.shared.alert(body: String(localized: "Please calculate a valid route before saving."))
+                UIApplication.shared.alert(title: noticeTitle, body: String(localized: "Please calculate a valid route before saving."))
                 return
             }
         }
         if repeatRule == .weekly && weekdays.isEmpty {
-            UIApplication.shared.alert(body: String(localized: "Select at least one weekday."))
+            UIApplication.shared.alert(title: noticeTitle, body: String(localized: "Select at least one weekday."))
             return
         }
-        if repeatRule == .once && oneOffDate <= Date() {
-            UIApplication.shared.alert(body: String(localized: "Please choose a future date and time."))
+        if !isRunningTask && repeatRule == .once && oneOffDate <= Date() {
+            UIApplication.shared.alert(title: noticeTitle, body: String(localized: "Please choose a future date and time."))
             return
         }
 
         let updated = buildDraftTask(isEnabledOverride: task?.isEnabled ?? true)
-        if updated.isEnabled {
+        if updated.isEnabled && !isRunningTask {
             let conflicts = ScheduleConflictDetector.conflicts(for: updated, against: existingTasks)
             if !conflicts.isEmpty {
                 pendingSaveCandidate = updated

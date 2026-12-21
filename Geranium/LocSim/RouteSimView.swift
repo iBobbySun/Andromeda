@@ -224,7 +224,7 @@ struct RouteSimSheet: View {
                                     Button(action: prepareSaveRoute) {
                                         HStack(spacing: 6) {
                                             Image(systemName: "star.fill")
-                                            Text("Save")
+                                            Text("Favorite")
                                         }
                                         .padding(.horizontal, 18)
                                         .padding(.vertical, 16)

@@ -11,6 +11,8 @@ import CoreLocation
 
 struct ScheduledBatchImportView: View {
     let existingTasks: [ScheduledLocation]
+    var hasRunningTask: Bool = false
+    var runningTaskName: String? = nil
     let onImport: ([(task: ScheduledLocation, routeCoordinates: [CLLocationCoordinate2D]?)], Bool) -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -109,7 +111,14 @@ struct ScheduledBatchImportView: View {
                     recheckConflictsIfReady()
                 }
 
-                if importMode == .replace && !existingTasks.isEmpty {
+                if importMode == .replace && hasRunningTask {
+                    Label(
+                        String(localized: "A scheduled route is currently running. Stop it first before replacing existing tasks."),
+                        systemImage: "exclamationmark.octagon.fill"
+                    )
+                    .font(.caption)
+                    .foregroundColor(.red)
+                } else if importMode == .replace && !existingTasks.isEmpty {
                     Label(
                         String(
                             format: String(localized: "Replace mode will remove all %lld existing task(s)."),
@@ -139,6 +148,7 @@ struct ScheduledBatchImportView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     Button {
+                        favorites = FavoritePlaceRecord.loadAll()
                         replaceInputText(ScheduledBatchImporter.sampleTemplate(favorites: favorites))
                     } label: {
                         Label("Template", systemImage: "doc.text")
@@ -492,6 +502,17 @@ struct ScheduledBatchImportView: View {
 
     private func handleImportTap() {
         guard canTriggerImport else { return }
+        if importMode == .replace && hasRunningTask {
+            let nameText = (runningTaskName?.isEmpty == false) ? runningTaskName! : String(localized: "Scheduled Route")
+            UIApplication.shared.alert(
+                title: String(localized: "Task Running"),
+                body: String(
+                    format: String(localized: "\"%@\" is currently running. Please manually stop it first before replacing existing tasks."),
+                    nameText
+                )
+            )
+            return
+        }
         if importMode == .replace && !existingTasks.isEmpty {
             showReplaceConfirmAlert = true
         } else {

@@ -745,6 +745,7 @@ struct DaemonSchedulePayload: Codable {
     // Scheduled route fields (present only when action == "simulateRoute").
     let routeFile: String?
     let routeSpeedMps: Double?
+    let routeSpeedMultiplier: Double?
     let routeDuration: Double?
     let routeTravelMode: String?
     let routeStartName: String?
@@ -755,7 +756,7 @@ struct DaemonSchedulePayload: Codable {
         case id, name, enabled, action, latitude, longitude, altitude
         case repeatRule = "repeat"
         case hour, minute, weekdays, year, month, day
-        case routeFile, routeSpeedMps, routeDuration, routeTravelMode
+        case routeFile, routeSpeedMps, routeSpeedMultiplier, routeDuration, routeTravelMode
         case routeStartName, routeEndName, stopOnArrival
     }
 
@@ -785,6 +786,7 @@ struct DaemonSchedulePayload: Codable {
         if task.action == .simulateRoute {
             routeFile = task.routeRelativeFilePath
             routeSpeedMps = task.effectiveSpeedMps
+            routeSpeedMultiplier = task.resolvedSpeedMultiplier
             routeDuration = task.effectiveDurationSeconds
             routeTravelMode = task.resolvedTravelMode.rawValue
             routeStartName = task.routeStartName
@@ -793,6 +795,7 @@ struct DaemonSchedulePayload: Codable {
         } else {
             routeFile = nil
             routeSpeedMps = nil
+            routeSpeedMultiplier = nil
             routeDuration = nil
             routeTravelMode = nil
             routeStartName = nil
@@ -808,7 +811,7 @@ final class ScheduledLocationManager: ObservableObject {
     static let shared = ScheduledLocationManager()
 
     static let daemonLabel = "com.son3ra1n.andromeda.scheduler"
-    static let requiredDaemonProtocolVersion = 2
+    static let requiredDaemonProtocolVersion = 3
 
     /// The App Group container is the one filesystem location shared by the
     /// app sandbox and the launchd daemon (important on RootHide, where the
@@ -828,17 +831,28 @@ final class ScheduledLocationManager: ObservableObject {
     static var daemonHeartbeatPath: String { daemonDirectory + "/daemon-heartbeat.json" }
     static var routesDirectory: String { daemonDirectory + "/scheduled_routes" }
     static var stopRouteSignalPath: String { daemonDirectory + "/stop-route-signal" }
+    static var routeControlPath: String { daemonDirectory + "/route-control.json" }
 
     struct ActiveDaemonRoute: Equatable {
         let taskID: String
         let taskName: String
         let startName: String
         let endName: String
+        let travelMode: String?
         let startedAt: Date?
         let estimatedEndAt: Date?
         let progress: Double
+        let speedMultiplier: Double
+        let speedMps: Double
+        let traveledDistance: Double?
+        let totalDistance: Double?
+        let stopOnArrival: Bool
         let currentLatitude: Double?
         let currentLongitude: Double?
+
+        var resolvedTravelMode: TravelMode {
+            travelMode.flatMap(TravelMode.init(rawValue:)) ?? .driving
+        }
     }
 
     struct DaemonStatus {
@@ -846,6 +860,8 @@ final class ScheduledLocationManager: ObservableObject {
         var lastAction: String?
         var lastTaskName: String?
         var lastResult: String?
+        var lastLatitude: Double?
+        var lastLongitude: Double?
         var lastFiredByID: [String: Date]
         var activeRoute: ActiveDaemonRoute?
     }
@@ -869,16 +885,62 @@ final class ScheduledLocationManager: ObservableObject {
         tasks.filter { $0.isEnabled }.count
     }
 
+    func isTaskRunning(_ taskID: UUID) -> Bool {
+        guard let active = daemonStatus?.activeRoute else { return false }
+        return active.taskID == taskID.uuidString
+    }
+
+    /// True when the background daemon is actively replaying a scheduled route
+    /// or holding a simulated location (e.g. after a single-point schedule or
+    /// after finishing a route with `stopOnArrival == false`).
+    var isDaemonHoldingSimulation: Bool {
+        if daemonStatus?.activeRoute != nil {
+            return true
+        }
+        guard let status = daemonStatus,
+              let lastAction = status.lastAction,
+              (lastAction == "setLocation" || lastAction == "simulateRoute"),
+              let lastRunAt = status.lastRunAt else {
+            return false
+        }
+        let bootTime = Date(timeIntervalSinceNow: -ProcessInfo.processInfo.systemUptime)
+        if lastRunAt < bootTime {
+            return false
+        }
+        if let localStop = lastLocalStopAt, localStop >= lastRunAt {
+            return false
+        }
+        return true
+    }
+
+    var lastDaemonSimulatedCoordinate: CLLocationCoordinate2D? {
+        if let active = daemonStatus?.activeRoute,
+           let lat = active.currentLatitude,
+           let lon = active.currentLongitude {
+            return CLLocationCoordinate2D(latitude: lat, longitude: lon)
+        }
+        if isDaemonHoldingSimulation,
+           let lat = daemonStatus?.lastLatitude,
+           let lon = daemonStatus?.lastLongitude {
+            return CLLocationCoordinate2D(latitude: lat, longitude: lon)
+        }
+        return nil
+    }
+
     private let fileName = "scheduled_locations.json"
     private let catchUpDefaultsKey = "scheduledLocationCaughtUpByID"
     private let fingerprintDefaultsKey = "scheduledDaemonFingerprint"
     private let installedDefaultsKey = "scheduledDaemonInstalled"
     private let syncQueue = DispatchQueue(label: "com.son3ra1n.andromeda.schedule.sync")
     private var heartbeatTimer: Timer?
+    private var pendingStopTaskID: String? = nil
+    private var pendingStopAt: Date? = nil
+    private var lastLocalStopAt: Date? = nil
+    private var pendingSpeedOverride: (taskID: String, speedMultiplier: Double, speedMps: Double, estimatedEndAt: Date?, until: Date)? = nil
 
     private init() {
         load()
-        loadDaemonState()
+        loadDaemonState(pruneOneOff: false)
         refreshDiagnostics()
     }
 
@@ -1061,16 +1123,195 @@ final class ScheduledLocationManager: ObservableObject {
     // MARK: Active daemon route control
 
     func stopActiveDaemonRoute(stopSimulation: Bool) {
+        let now = Date()
+        pendingStopTaskID = daemonStatus?.activeRoute?.taskID
+        pendingStopAt = now
+        pendingSpeedOverride = nil
+        if stopSimulation {
+            lastLocalStopAt = now
+        }
         writeStopRouteSignal("stop")
         if stopSimulation {
             LocSimManager.stopLocSim()
         }
-        clearActiveRouteOptimistically()
+        clearActiveRouteOptimistically(stoppedSimulation: stopSimulation)
+    }
+
+    /// Stops any daemon-owned simulation (whether an active route or a static
+    /// held location from a finished route / single-point schedule).
+    func recordLocalStop(sendDaemonSignal: Bool) {
+        let now = Date()
+        lastLocalStopAt = now
+        if let activeID = daemonStatus?.activeRoute?.taskID {
+            pendingStopTaskID = activeID
+            pendingStopAt = now
+        }
+        pendingSpeedOverride = nil
+        if sendDaemonSignal {
+            writeStopRouteSignal("stop")
+        }
+        clearActiveRouteOptimistically(stoppedSimulation: true)
     }
 
     func yieldActiveDaemonRoute() {
+        let now = Date()
+        pendingStopTaskID = daemonStatus?.activeRoute?.taskID
+        pendingStopAt = now
+        pendingSpeedOverride = nil
         writeStopRouteSignal("yield")
-        clearActiveRouteOptimistically()
+        clearActiveRouteOptimistically(stoppedSimulation: false)
+    }
+
+    /// Updates speed for a currently running scheduled route seamlessly (no position jump)
+    /// and persists the new speed back to the task configuration.
+    func updateActiveDaemonRouteSpeed(taskID: UUID, speedMultiplier: Double) {
+        let clamped = (min(max(speedMultiplier, 0.1), 10.0) * 10.0).rounded() / 10.0
+        let existingTask = tasks.first(where: { $0.id == taskID })
+        let travelMode = existingTask?.resolvedTravelMode
+            ?? daemonStatus?.activeRoute?.resolvedTravelMode
+            ?? .driving
+        let effectiveSpeed = max(travelMode.speed * clamped, 0.1)
+        let stopOnArrival = existingTask?.stopOnArrival ?? daemonStatus?.activeRoute?.stopOnArrival ?? false
+        let taskName = existingTask?.name ?? daemonStatus?.activeRoute?.taskName ?? ""
+
+        writeRouteControl([
+            "taskID": taskID.uuidString,
+            "speedMultiplier": clamped,
+            "speedMps": effectiveSpeed,
+            "stopOnArrival": stopOnArrival,
+            "taskName": taskName,
+            "timestamp": Self.isoString(Date())
+        ])
+
+        applyOptimisticRouteSettings(
+            taskID: taskID.uuidString,
+            taskName: taskName,
+            speedMultiplier: clamped,
+            speedMps: effectiveSpeed,
+            stopOnArrival: stopOnArrival
+        )
+
+        if let index = tasks.firstIndex(where: { $0.id == taskID }) {
+            tasks[index].routeSpeedMultiplier = clamped
+            let dist = tasks[index].routeDistance ?? daemonStatus?.activeRoute?.totalDistance ?? 0
+            if dist > 0 {
+                tasks[index].routeDuration = max(dist / effectiveSpeed, 1.0)
+            }
+            tasks[index].updatedAt = Date()
+            save()
+            syncDaemon()
+        }
+    }
+
+    /// Pushes live-editable fields (name, speed, stopOnArrival) to an active daemon route.
+    func updateActiveDaemonRouteSettings(task: ScheduledLocation) {
+        guard task.action == .simulateRoute else { return }
+        let clamped = (task.resolvedSpeedMultiplier * 10.0).rounded() / 10.0
+        let effectiveSpeed = max(task.resolvedTravelMode.speed * clamped, 0.1)
+
+        writeRouteControl([
+            "taskID": task.id.uuidString,
+            "speedMultiplier": clamped,
+            "speedMps": effectiveSpeed,
+            "stopOnArrival": task.stopOnArrival,
+            "taskName": task.name,
+            "timestamp": Self.isoString(Date())
+        ])
+
+        applyOptimisticRouteSettings(
+            taskID: task.id.uuidString,
+            taskName: task.name,
+            speedMultiplier: clamped,
+            speedMps: effectiveSpeed,
+            stopOnArrival: task.stopOnArrival
+        )
+    }
+
+    func projectedEndDate(for active: ActiveDaemonRoute, atSpeedMultiplier multiplier: Double, now: Date = Date()) -> Date {
+        let clamped = min(max(multiplier, 0.1), 10.0)
+        let speedMps = max(active.resolvedTravelMode.speed * clamped, 0.1)
+        let remainingDist: Double
+        if let total = active.totalDistance, total > 0 {
+            let traveled = active.traveledDistance ?? (total * active.progress)
+            remainingDist = max(0, total - traveled)
+        } else if let task = tasks.first(where: { $0.id.uuidString == active.taskID }),
+                  let dist = task.routeDistance, dist > 0 {
+            remainingDist = max(0, dist * (1.0 - active.progress))
+        } else if let end = active.estimatedEndAt {
+            let currentRemaining = max(0, end.timeIntervalSince(now))
+            let ratio = max(active.speedMps, 0.1) / speedMps
+            return now.addingTimeInterval(currentRemaining * ratio)
+        } else {
+            return now
+        }
+        return now.addingTimeInterval(remainingDist / speedMps)
+    }
+
+    /// Returns the earliest enabled upcoming task that would start before `projectedEnd`.
+    func overlappingUpcomingTask(
+        for active: ActiveDaemonRoute,
+        projectedEnd: Date,
+        now: Date = Date(),
+        calendar: Calendar = .current
+    ) -> (task: ScheduledLocation, fireDate: Date)? {
+        var earliest: (task: ScheduledLocation, fireDate: Date)? = nil
+        for other in tasks where other.isEnabled && other.id.uuidString != active.taskID {
+            guard let next = other.nextFireDate(after: now, calendar: calendar) else { continue }
+            if next <= projectedEnd {
+                if earliest == nil || next < earliest!.fireDate {
+                    earliest = (other, next)
+                }
+            }
+        }
+        return earliest
+    }
+
+    private func applyOptimisticRouteSettings(
+        taskID: String,
+        taskName: String,
+        speedMultiplier: Double,
+        speedMps: Double,
+        stopOnArrival: Bool
+    ) {
+        guard var status = daemonStatus, let current = status.activeRoute, current.taskID == taskID else {
+            return
+        }
+        let now = Date()
+        let newEta = projectedEndDate(for: current, atSpeedMultiplier: speedMultiplier, now: now)
+        pendingSpeedOverride = (
+            taskID: taskID,
+            speedMultiplier: speedMultiplier,
+            speedMps: speedMps,
+            estimatedEndAt: newEta,
+            until: now.addingTimeInterval(2.5)
+        )
+        status.activeRoute = ActiveDaemonRoute(
+            taskID: current.taskID,
+            taskName: taskName.isEmpty ? current.taskName : taskName,
+            startName: current.startName,
+            endName: current.endName,
+            travelMode: current.travelMode,
+            startedAt: current.startedAt,
+            estimatedEndAt: newEta,
+            progress: current.progress,
+            speedMultiplier: speedMultiplier,
+            speedMps: speedMps,
+            traveledDistance: current.traveledDistance,
+            totalDistance: current.totalDistance,
+            stopOnArrival: stopOnArrival,
+            currentLatitude: current.currentLatitude,
+            currentLongitude: current.currentLongitude
+        )
+        daemonStatus = status
+    }
+
+    private func writeRouteControl(_ payload: [String: Any]) {
+        try? FileManager.default.createDirectory(
+            atPath: Self.daemonDirectory,
+            withIntermediateDirectories: true
+        )
+        guard let data = try? JSONSerialization.data(withJSONObject: payload, options: []) else { return }
+        try? data.write(to: URL(fileURLWithPath: Self.routeControlPath), options: .atomic)
     }
 
     private func writeStopRouteSignal(_ command: String) {
@@ -1082,9 +1323,13 @@ final class ScheduledLocationManager: ObservableObject {
         try? data.write(to: URL(fileURLWithPath: Self.stopRouteSignalPath), options: .atomic)
     }
 
-    private func clearActiveRouteOptimistically() {
+    private func clearActiveRouteOptimistically(stoppedSimulation: Bool) {
         if var status = daemonStatus {
             status.activeRoute = nil
+            if stoppedSimulation {
+                status.lastAction = "stopSimulation"
+                status.lastRunAt = Date()
+            }
             daemonStatus = status
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
@@ -1094,21 +1339,52 @@ final class ScheduledLocationManager: ObservableObject {
 
     // MARK: Sync with daemon
 
-    /// Called when the app launches / returns to the foreground: prunes
-    /// expired one-off tasks, reinstalls the daemon definition and refreshes
-    /// the status read from the daemon state file.
-    func resyncOnLaunch(completion: (() -> Void)? = nil) {
-        let now = Date()
+    /// Automatically disables one-off tasks that have already finished firing or expired,
+    /// without disturbing any currently running task or daemon-held destination location.
+    @discardableResult
+    func pruneCompletedOneOffTasks(now: Date = Date(), syncIfChanged: Bool = true) -> Bool {
+        let calendar = Calendar.current
+        let lastFired = daemonStatus?.lastFiredByID ?? [:]
+        let activeID = daemonStatus?.activeRoute?.taskID
         var changed = false
+
         for index in tasks.indices where tasks[index].repeatRule == .once && tasks[index].isEnabled {
-            if let date = tasks[index].oneOffDate,
-               now.timeIntervalSince(date) > ScheduledLocation.catchUpWindow {
+            let task = tasks[index]
+            let taskID = task.id.uuidString
+            if taskID == activeID || taskID == pendingStopTaskID {
+                continue
+            }
+            guard let rawDate = task.oneOffDate else { continue }
+            let comps = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: rawDate)
+            let scheduledStart = calendar.date(from: comps) ?? rawDate
+
+            let alreadyFired = (lastFired[taskID].map { $0 >= scheduledStart } ?? false)
+            let routeWindowPassed = task.action == .simulateRoute
+                && now.timeIntervalSince(scheduledStart) >= task.effectiveDurationSeconds
+            let catchUpExpired = now.timeIntervalSince(scheduledStart) > ScheduledLocation.catchUpWindow
+
+            if alreadyFired || routeWindowPassed || catchUpExpired {
                 tasks[index].isEnabled = false
+                tasks[index].updatedAt = now
                 changed = true
             }
         }
-        if changed { save() }
-        loadDaemonState()
+
+        if changed {
+            save()
+            if syncIfChanged {
+                syncDaemon()
+            }
+        }
+        return changed
+    }
+
+    /// Called when the app launches / returns to the foreground: prunes
+    /// expired/completed one-off tasks, reinstalls the daemon definition and refreshes
+    /// the status read from the daemon state file.
+    func resyncOnLaunch(completion: (() -> Void)? = nil) {
+        loadDaemonState(pruneOneOff: false)
+        pruneCompletedOneOffTasks(syncIfChanged: false)
         refreshDaemonHeartbeat()
         syncDaemon(completion: completion)
     }
@@ -1261,7 +1537,7 @@ final class ScheduledLocationManager: ObservableObject {
                 self.daemonInstalled = installed
                 self.lastSyncMessage = message
                 self.isSyncing = false
-                self.loadDaemonState()
+                self.loadDaemonState(pruneOneOff: false)
                 self.refreshDaemonHeartbeat()
                 self.refreshDiagnostics()
                 if !installed && !schedulable.isEmpty {
@@ -1320,7 +1596,7 @@ final class ScheduledLocationManager: ObservableObject {
 
     // MARK: Daemon state
 
-    func loadDaemonState() {
+    func loadDaemonState(pruneOneOff: Bool = true) {
         refreshDaemonHeartbeat()
         guard let data = FileManager.default.contents(atPath: Self.statePath),
               let object = try? JSONSerialization.jsonObject(with: data),
@@ -1328,6 +1604,7 @@ final class ScheduledLocationManager: ObservableObject {
             return
         }
 
+        let now = Date()
         var fired: [String: Date] = [:]
         if let raw = dictionary["lastFiredByID"] as? [String: String] {
             for (key, value) in raw {
@@ -1343,33 +1620,89 @@ final class ScheduledLocationManager: ObservableObject {
             let taskName = rawRoute["taskName"] as? String ?? ""
             let startName = rawRoute["startName"] as? String ?? ""
             let endName = rawRoute["endName"] as? String ?? ""
+            let travelMode = rawRoute["travelMode"] as? String
             let startedAt = (rawRoute["startedAt"] as? String).flatMap(Self.parseISO)
-            let estimatedEndAt = (rawRoute["estimatedEndAt"] as? String).flatMap(Self.parseISO)
+            var estimatedEndAt = (rawRoute["estimatedEndAt"] as? String).flatMap(Self.parseISO)
             let progress = (rawRoute["progress"] as? NSNumber)?.doubleValue ?? 0
+            let matchedTask = tasks.first(where: { $0.id.uuidString == taskID })
+            let resolvedMode = travelMode.flatMap(TravelMode.init(rawValue:)) ?? matchedTask?.resolvedTravelMode ?? .driving
+            var speedMps = (rawRoute["speedMps"] as? NSNumber)?.doubleValue ?? matchedTask?.effectiveSpeedMps ?? resolvedMode.speed
+            var speedMultiplier = (rawRoute["speedMultiplier"] as? NSNumber)?.doubleValue
+                ?? matchedTask?.resolvedSpeedMultiplier
+                ?? min(max(speedMps / max(resolvedMode.speed, 0.1), 0.1), 10.0)
+            let traveledDistance = (rawRoute["traveledDistance"] as? NSNumber)?.doubleValue
+            let totalDistance = (rawRoute["totalDistance"] as? NSNumber)?.doubleValue ?? matchedTask?.routeDistance
+            let stopOnArrival = (rawRoute["stopOnArrival"] as? NSNumber)?.boolValue ?? matchedTask?.stopOnArrival ?? false
             let lat = (rawRoute["latitude"] as? NSNumber)?.doubleValue
             let lon = (rawRoute["longitude"] as? NSNumber)?.doubleValue
-            activeRoute = ActiveDaemonRoute(
-                taskID: taskID,
-                taskName: taskName,
-                startName: startName,
-                endName: endName,
-                startedAt: startedAt,
-                estimatedEndAt: estimatedEndAt,
-                progress: min(max(progress, 0), 1),
-                currentLatitude: lat,
-                currentLongitude: lon
-            )
+
+            // Suppress stale activeRoute briefly right after user taps Stop until daemon writes updated state.
+            let suppressedByStop: Bool = {
+                guard let stopID = pendingStopTaskID, let stopTime = pendingStopAt, stopID == taskID else {
+                    return false
+                }
+                return now.timeIntervalSince(stopTime) < 3.5
+            }()
+
+            if !suppressedByStop {
+                // Keep optimistic speed smoothly while daemon processes route-control.json (<= 1s).
+                if let override = pendingSpeedOverride, override.taskID == taskID {
+                    if abs(speedMultiplier - override.speedMultiplier) < 0.05 || now >= override.until {
+                        pendingSpeedOverride = nil
+                    } else {
+                        speedMultiplier = override.speedMultiplier
+                        speedMps = override.speedMps
+                        estimatedEndAt = override.estimatedEndAt ?? estimatedEndAt
+                    }
+                }
+
+                activeRoute = ActiveDaemonRoute(
+                    taskID: taskID,
+                    taskName: taskName,
+                    startName: startName,
+                    endName: endName,
+                    travelMode: travelMode ?? matchedTask?.routeTravelMode,
+                    startedAt: startedAt,
+                    estimatedEndAt: estimatedEndAt,
+                    progress: min(max(progress, 0), 1),
+                    speedMultiplier: min(max(speedMultiplier, 0.1), 10.0),
+                    speedMps: max(speedMps, 0.1),
+                    traveledDistance: traveledDistance,
+                    totalDistance: totalDistance,
+                    stopOnArrival: stopOnArrival,
+                    currentLatitude: lat,
+                    currentLongitude: lon
+                )
+            }
+        } else {
+            pendingStopTaskID = nil
+            pendingStopAt = nil
+            pendingSpeedOverride = nil
+        }
+
+        let lastRunAt = (dictionary["lastRunAt"] as? String).flatMap(Self.parseISO)
+        let lastAction = dictionary["lastAction"] as? String
+        if lastAction == "stopSimulation", let runAt = lastRunAt,
+           let localStop = lastLocalStopAt, runAt >= localStop {
+            lastLocalStopAt = nil
         }
 
         let status = DaemonStatus(
-            lastRunAt: (dictionary["lastRunAt"] as? String).flatMap(Self.parseISO),
-            lastAction: dictionary["lastAction"] as? String,
+            lastRunAt: lastRunAt,
+            lastAction: lastAction,
             lastTaskName: dictionary["lastTaskName"] as? String,
             lastResult: dictionary["lastResult"] as? String,
+            lastLatitude: (dictionary["lastLatitude"] as? NSNumber)?.doubleValue,
+            lastLongitude: (dictionary["lastLongitude"] as? NSNumber)?.doubleValue,
             lastFiredByID: fired,
             activeRoute: activeRoute
         )
         daemonStatus = status
+
+        // Auto-disable completed one-off tasks once daemon finishes them (does not stop held destination location).
+        if pruneOneOff && (activeRoute == nil || pendingStopTaskID == nil) {
+            pruneCompletedOneOffTasks(now: now, syncIfChanged: true)
+        }
     }
 
     // MARK: Diagnostics

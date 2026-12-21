@@ -3115,6 +3115,18 @@
             "state": "translated",
             "value": "Đã xong"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完成"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完成"
+          }
         }
       }
     },
@@ -5550,7 +5562,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正式通知"
+            "value": "提示"
           }
         },
         "zh-Hant": {
@@ -6521,13 +6533,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "收藏"
+            "value": "保存"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "維護"
+            "value": "儲存"
           }
         }
       }
@@ -12045,6 +12057,26 @@
         }
       }
     },
+    "# Saved Favorites (%lld) — use any name below in Place:": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "# 当前收藏夹地点（共 %lld 个，可直接选用以下名称）："
+          }
+        }
+      }
+    },
+    "# Saved Favorites: None (add favorites on the map or enter coordinates directly)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "# 当前收藏夹地点：暂无（可先在地图收藏，或直接填写经纬度）"
+          }
+        }
+      }
+    },
     "# Types: Location / Route / Stop (supports Chinese & English keywords)": {
       "localizations": {
         "zh-Hans": {
@@ -12651,6 +12683,102 @@
           "stringUnit": {
             "state": "translated",
             "value": "检查结果"
+          }
+        }
+      }
+    },
+    "Favorite": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "收藏"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "收藏"
+          }
+        }
+      }
+    },
+    "Task Running": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "任务正在执行"
+          }
+        }
+      }
+    },
+    "This scheduled task is currently running. Please manually stop the active route first before turning it off.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "该定时任务正在执行中，请先手动停止当前轨迹任务，再关闭开关。"
+          }
+        }
+      }
+    },
+    "This scheduled task is currently running. Please manually stop the active route first before deleting it.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "该定时任务正在执行中，请先手动停止当前轨迹任务，再删除。"
+          }
+        }
+      }
+    },
+    "\"%@\" is currently running. Please manually stop it first before disabling it.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」正在执行中，请先手动停止该任务，再关闭它。"
+          }
+        }
+      }
+    },
+    "\"%@\" is currently running. Please manually stop it first before replacing existing tasks.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」正在执行中，请先手动停止该任务，再覆盖现有任务。"
+          }
+        }
+      }
+    },
+    "A scheduled route is currently running. Stop it first before replacing existing tasks.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前有正在执行的定时轨迹，请先手动停止后再使用覆盖模式导入。"
+          }
+        }
+      }
+    },
+    "This scheduled route is currently running. Only the name, speed, and stop-on-arrival setting can be modified now. Stop the task first to edit points, travel mode, or schedule time.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "该定时轨迹正在执行中，当前仅支持修改名称、速度与到达后停止设置；如需修改起终点、出行方式或触发时间，请先手动停止任务。"
+          }
+        }
+      }
+    },
+    "Will overlap with \"%@\" (%@); the newer task will take over when due.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "调速后预计将与「%@」（%@）重叠，到点后将由新任务接管。"
           }
         }
       }

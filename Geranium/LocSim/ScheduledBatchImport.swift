@@ -801,8 +801,25 @@ enum ScheduledBatchImporter {
             "#",
             String(localized: "# [Location] Location | Time | Repeat | Place | Name(optional)"),
             String(localized: "# [Route] Route | Time | Repeat | Start -> End | Mode | Speed | StopOnArrival | Name"),
-            String(localized: "# [Stop] Stop | Time | Repeat | Name(optional)")
+            String(localized: "# [Stop] Stop | Time | Repeat | Name(optional)"),
+            "#"
         ]
+        if favorites.isEmpty {
+            lines.append(String(localized: "# Saved Favorites: None (add favorites on the map or enter coordinates directly)"))
+        } else {
+            lines.append(String(
+                format: String(localized: "# Saved Favorites (%lld) — use any name below in Place:"),
+                favorites.count
+            ))
+            for fav in favorites {
+                let safeName = fav.name
+                    .replacingOccurrences(of: "\r\n", with: " ")
+                    .replacingOccurrences(of: "\n", with: " ")
+                    .replacingOccurrences(of: "\r", with: " ")
+                    .trimmingCharacters(in: .whitespaces)
+                lines.append(String(format: "# - %@ (%.5f, %.5f)", safeName, fav.latitude, fav.longitude))
+            }
+        }
         if pair.first == nil || pair.second == nil {
             lines.append(String(localized: "# Note: Add at least 2 Favorites first, or replace placeholder names below."))
         }

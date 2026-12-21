@@ -7,6 +7,7 @@
 import SwiftUI
 import CoreLocation
 import MapKit
+import Combine
 import AlertKit
 
 struct LocSimView: View {
@@ -53,6 +54,11 @@ struct LocSimView: View {
 
     // Scheduled location
     @State private var showScheduledLocations: Bool = false
+    private let daemonStateSyncTimer = Timer.publish(every: 3, on: .main, in: .common).autoconnect()
+
+    private var effectiveIsSimulating: Bool {
+        simState.isSimulating || scheduleManager.isDaemonHoldingSimulation
+    }
 
     var body: some View {
         LocSimMainView()
@@ -71,7 +77,7 @@ struct LocSimView: View {
                 movingPosition: routeSimulator.currentPosition,
                 polylineVersion: routeSimulator.polylineVersion,
                 onUserLocationUpdate: { mapCoord in
-                    if !LocSimManager.isSimulating {
+                    if !LocSimManager.isSimulating && !scheduleManager.isDaemonHoldingSimulation {
                         lastRealMapCoordinate = mapCoord
                     }
                 }
@@ -192,7 +198,7 @@ struct LocSimView: View {
                 },
                 joystickActive: joystickActive,
                 timerActive: timerActive,
-                isSimulating: simState.isSimulating
+                isSimulating: effectiveIsSimulating
             )
             .padding(.trailing, 16)
             .padding(.top, 60)
@@ -390,6 +396,21 @@ struct LocSimView: View {
                 hasActiveLocation: hasActiveLocation,
                 currentAltitude: Double(altitude) ?? 0.0
             )
+        }
+        .onChange(of: showScheduledLocations) { presented in
+            if !presented {
+                scheduleManager.loadDaemonState()
+            }
+        }
+        .onChange(of: effectiveIsSimulating) { simulating in
+            if !simulating {
+                lastRealMapCoordinate = nil
+            }
+        }
+        .onReceive(daemonStateSyncTimer) { _ in
+            if scenePhase == .active {
+                scheduleManager.loadDaemonState()
+            }
         }
         .onChange(of: scenePhase) { phase in
             if phase == .active {
@@ -639,7 +660,7 @@ struct LocSimView: View {
         case .schedule:
             showScheduledLocations = true
         case .stop:
-            if simState.isSimulating {
+            if effectiveIsSimulating {
                 stopSimulation()
             } else {
                 resumeOrStartSimulation()
@@ -660,9 +681,8 @@ struct LocSimView: View {
     }
 
     private func stopSimulation() {
-        if scheduleManager.daemonStatus?.activeRoute != nil {
-            scheduleManager.stopActiveDaemonRoute(stopSimulation: false)
-        }
+        let daemonWasActive = scheduleManager.daemonStatus?.activeRoute != nil || scheduleManager.isDaemonHoldingSimulation
+        scheduleManager.recordLocalStop(sendDaemonSignal: daemonWasActive)
         if routeSimulator.isSimulating {
             routeSimulator.stopSimulation()
         } else {
@@ -670,6 +690,7 @@ struct LocSimView: View {
         }
         joystickActive = false
         hasActiveLocation = false
+        lastRealMapCoordinate = nil
         cancelTimer()
         AlertKitAPI.present(
             title: String(localized: "Stopped!"),
@@ -721,12 +742,14 @@ struct LocSimView: View {
 
     private func stopRouteFromMap() {
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
-        if scheduleManager.daemonStatus?.activeRoute != nil {
-            scheduleManager.stopActiveDaemonRoute(stopSimulation: false)
+        let daemonWasActive = scheduleManager.daemonStatus?.activeRoute != nil || scheduleManager.isDaemonHoldingSimulation
+        if daemonWasActive {
+            scheduleManager.recordLocalStop(sendDaemonSignal: true)
         }
         routeSimulator.stopSimulation()
         joystickActive = false
         hasActiveLocation = false
+        lastRealMapCoordinate = nil
         AlertKitAPI.present(
             title: String(localized: "Route Stopped"),
             icon: .done,
@@ -750,7 +773,7 @@ struct LocSimView: View {
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
         let span = MKCoordinateSpan(latitudeDelta: 0.01, longitudeDelta: 0.01)
 
-        if !LocSimManager.isSimulating {
+        if !effectiveIsSimulating {
             if let coord = lastRealMapCoordinate {
                 mapRegion = MKCoordinateRegion(center: coord, span: span)
             } else if let wgs = locationManager.location?.coordinate,
