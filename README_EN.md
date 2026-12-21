@@ -10,7 +10,7 @@
 [![iOS](https://img.shields.io/badge/iOS-15.0%2B-indigo.svg?style=for-the-badge&logo=apple)](https://github.com/iBobbySun/Andromeda)
 [![TrollStore](https://img.shields.io/badge/Requires-TrollStore-purple.svg?style=for-the-badge)](https://github.com/opa334/TrollStore)
 [![License](https://img.shields.io/badge/License-GPL--3.0-blue.svg?style=for-the-badge)](LICENSE.md)
-[![Version](https://img.shields.io/badge/Version-2.6.7-green.svg?style=for-the-badge)](https://github.com/iBobbySun/Andromeda/releases)
+[![Version](https://img.shields.io/badge/Version-2.6.8-green.svg?style=for-the-badge)](https://github.com/iBobbySun/Andromeda/releases)
 
 **Andromeda** is a powerful, modern iOS utility app featuring location simulation, route navigation, system cleaning, daemon management, and much more — all wrapped in a glassmorphism UI.
 
@@ -18,20 +18,24 @@
 
 ---
 
-## 🆕 What's New in v2.6.7 (same features as v2.6.6)
+## 🆕 What's New in v2.6.8
 
 For full release notes, see [CHANGELOG.md](CHANGELOG.md).
 
-- **🧹 Repository maintenance**: RootHelper source is now vendored directly into the main repository (no git submodule); cloning or downloading the ZIP includes the full source. Features are unchanged from v2.6.6.
-
-The features below were introduced in v2.6.6 and remain available in v2.6.7:
-
-- **⏰ Scheduled Location (LaunchDaemon)**: Added a Scheduled Location quick-menu entry that switches or stops the simulated location at a fixed time — once / daily / weekly with multi-weekday selection. Tasks run through a resident launchd daemon, so they **keep working after the app is swiped away**; edits hot-reload within 5 seconds without reinstalling.
-- **🛡️ RootHide / jailbreak support**: Resolves the real hidden jbroot (`.jbroot-*`) and uses its launchctl to install the daemon; app and daemon share tasks/state through the App Group container, verified on iOS 15.4 Dopamine (RootHide) + TrollStore.
-- **🔍 Diagnostics & test**: Scheduled Location shows daemon state, heartbeat, last result, log view/copy and Test Daemon Now, and catches up missed tasks within 12 hours when the app opens.
+- **🛣️ Scheduled Route**: Added a **Scheduled Route** action inside the schedule editor with start/destination selection (address search, pasted/manual coordinates with CRS selection, favorites, and swap), Walking/Cycling/Driving modes, **0.1x – 10.0x speed multiplier**, alternate routes, live duration & arrival time preview, and an optional **Stop Simulation on Arrival** toggle.
+- **⚠️ Overlap Detection & Single-Task Mutex**: Detects time overlaps across once/daily/weekly schedules including midnight wrap-around; shows live warnings in the editor and prompts to **delay start / disable conflicting tasks / modify time** when saving or re-enabling, plus an active route progress banner with a Stop button and conflict badges in the task list.
+- **🛡️ Daemon Protocol v2**: `GeraniumRootHelper` replays simplified WGS-84 routes offline at 1 Hz with a single-slot mutex, restart resume, and in-window catch-up; older running daemons auto-upgrade when installing the new app.
 
 <details>
-<summary>Previous highlights in v2.6.5 / v2.6.4 / v2.6.3 / v2.6.2 / v2.6.0 (Scheduled Location / On-Map Route Controls / Sort / Markers / Start-Stop / China CRS Fix)</summary>
+<summary>Previous highlights in v2.6.7 / v2.6.6 / v2.6.5 / v2.6.4 / v2.6.3 / v2.6.2 / v2.6.0 (Scheduled Location / On-Map Route Controls / Sort / Markers / Start-Stop / China CRS Fix)</summary>
+
+- **v2.6.7**:
+  - **🧹 Repository maintenance**: RootHelper source is now vendored directly into the main repository (no git submodule); cloning or downloading the ZIP includes the full source. Features are unchanged from v2.6.6.
+
+- **v2.6.6**:
+  - **⏰ Scheduled Location (LaunchDaemon)**: Added a Scheduled Location quick-menu entry that switches or stops the simulated location at a fixed time — once / daily / weekly with multi-weekday selection. Tasks run through a resident launchd daemon, so they **keep working after the app is swiped away**; edits hot-reload within 5 seconds without reinstalling.
+  - **🛡️ RootHide / jailbreak support**: Resolves the real hidden jbroot (`.jbroot-*`) and uses its launchctl to install the daemon; app and daemon share tasks/state through the App Group container, verified on iOS 15.4 Dopamine (RootHide) + TrollStore.
+  - **🔍 Diagnostics & test**: Scheduled Location shows daemon state, heartbeat, last result, log view/copy and Test Daemon Now, and catches up missed tasks within 12 hours when the app opens.
 
 - **v2.6.5**:
   - **🔀 Unified Saved Routes Management Across Navigation Picker & Favorites**: The **Saved Routes** picker inside **Andromeda Navigation** now shares `SavedRoutesListView` and `EditRouteSheet` with the main **Favorites → Routes** tab, supporting **Sort / Done** drag reordering, swipe-to-**Edit** (with route recalculation) / **Delete**, long-press context menu, and consistent travel-mode cards while keeping one-tap loading into the navigation panel (iOS 15+ compatible).
@@ -135,7 +139,7 @@ See [docs/USER_GUIDE.md](docs/USER_GUIDE.md) for the complete user guide (Simpli
 
 ### Steps
 
-1. Download the latest `Andromeda_v2.6.7.tipa` from the [**Releases**](https://github.com/iBobbySun/Andromeda/releases) page.
+1. Download the latest `Andromeda_v2.6.8.tipa` from the [**Releases**](https://github.com/iBobbySun/Andromeda/releases) page.
 2. Open **TrollStore** on your iPhone.
 3. Tap **+** and select the downloaded `.tipa` file.
 4. Tap **Install**.
