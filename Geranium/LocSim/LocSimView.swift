@@ -13,7 +13,7 @@ import AndromedaCore
 
 struct LocSimView: View {
     @StateObject private var routeSimulator = RouteSimulator()
-    @ObservedObject private var simState = LocSimManager.shared
+    @ObservedObject private var simState = SimulationState.shared
     @ObservedObject private var scheduleManager = ScheduledLocationManager.shared
     @Environment(\.scenePhase) private var scenePhase
 
@@ -132,7 +132,7 @@ struct LocSimView: View {
                 polylineVersion: displayedPolylineVersion,
                 onUserLocationUpdate: { mapCoord in
                     latestMapUserCoordinate = mapCoord
-                    if !LocSimManager.isSimulating && !scheduleManager.isDaemonHoldingSimulation {
+                    if !simState.isSimulating && !scheduleManager.isDaemonHoldingSimulation {
                         lastRealMapCoordinate = mapCoord
                         persistRealMapCoordinate(mapCoord)
                     }
@@ -279,7 +279,7 @@ struct LocSimView: View {
                             verticalAccuracy: 5,
                             timestamp: Date()
                         )
-                        LocSimManager.startLocSim(location: location)
+                        SimulationService.start(location: location)
                         lat = newWgsCoord.latitude
                         long = newWgsCoord.longitude
                     },
@@ -573,7 +573,7 @@ struct LocSimView: View {
             verticalAccuracy: 5,
             timestamp: Date()
         )
-        LocSimManager.startLocSim(location: location)
+        SimulationService.start(location: location)
 
         joystickCoordinate = wgs84Coordinate
 
@@ -675,7 +675,7 @@ struct LocSimView: View {
             if routeSimulator.isSimulating {
                 routeSimulator.stopSimulation()
             } else {
-                LocSimManager.stopLocSim()
+                SimulationService.stop()
             }
             joystickActive = false
             hasActiveLocation = false
@@ -703,7 +703,7 @@ struct LocSimView: View {
                 verticalAccuracy: 5,
                 timestamp: Date()
             )
-            LocSimManager.startLocSim(location: location)
+            SimulationService.start(location: location)
         }
 
         scheduleManager.markCaughtUp(task: task, at: catchUp.candidate)
@@ -797,7 +797,7 @@ struct LocSimView: View {
         if routeSimulator.isSimulating {
             routeSimulator.stopSimulation()
         } else {
-            LocSimManager.stopLocSim()
+            SimulationService.stop()
         }
         joystickActive = false
         hasActiveLocation = false

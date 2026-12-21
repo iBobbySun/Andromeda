@@ -44,7 +44,7 @@ class RouteOption: Identifiable, ObservableObject {
     }
 }
 
-class RouteSimulator: NSObject, ObservableObject, CLLocationManagerDelegate {
+class RouteSimulator: NSObject, ObservableObject {
     @Published var isSimulating: Bool = false
     @Published var isPaused: Bool = false
     @Published var currentPointIndex: Int = 0
@@ -71,23 +71,28 @@ class RouteSimulator: NSObject, ObservableObject, CLLocationManagerDelegate {
     private var rawWgs84Coordinates: [CLLocationCoordinate2D] = []
     /// Interpolated WGS-84 simulation points.
     private var routePoints: [CLLocationCoordinate2D] = []
-    private var timer: Timer? = nil
-    private var altitude: Double = 0.0
     @Published private(set) var speedMultiplier: Double = 1.0
     private let updateInterval: TimeInterval = 1.0
-
-    // Background handling
-    private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
-    private let locationManager = CLLocationManager()
+    private let playback = RoutePlaybackService()
 
     override init() {
         super.init()
-        locationManager.delegate = self
-        locationManager.desiredAccuracy = kCLLocationAccuracyBest
-        locationManager.distanceFilter = kCLDistanceFilterNone
-        locationManager.allowsBackgroundLocationUpdates = true
-        locationManager.pausesLocationUpdatesAutomatically = false
-        locationManager.showsBackgroundLocationIndicator = true
+        playback.onLocation = { [weak self] wgsCoordinate in
+            let displayCoord = CoordTransform.wgs84ToMap(wgsCoordinate, mode: .current)
+            self?.currentPosition = displayCoord
+        }
+        playback.onProgress = { [weak self] index, totalPoints, progress in
+            guard let self = self else { return }
+            self.currentPointIndex = index
+            self.totalPoints = totalPoints
+            self.progress = progress
+        }
+        playback.onFinished = { [weak self] in
+            guard let self = self else { return }
+            self.isSimulating = false
+            self.isPaused = false
+            self.progress = 1.0
+        }
     }
 
     func calculateRoutes(
@@ -273,41 +278,15 @@ class RouteSimulator: NSObject, ObservableObject, CLLocationManagerDelegate {
 
     func startSimulation(altitude: Double = 0.0) {
         guard !routePoints.isEmpty else { return }
-        timer?.invalidate()
-        timer = nil
-        self.altitude = altitude
         currentPointIndex = 0
         isSimulating = true
         isPaused = false
         progress = 0.0
-
-        // Request "Always" authorization for background
-        locationManager.requestAlwaysAuthorization()
-        locationManager.startUpdatingLocation()
-
-        startBackgroundTask()
-        updateLocation(at: 0)
-
-        timer = Timer.scheduledTimer(withTimeInterval: updateInterval, repeats: true) { [weak self] _ in
-            self?.advanceToNextPoint()
-        }
-        RunLoop.current.add(timer!, forMode: .common)
+        playback.start(points: routePoints, altitude: altitude)
     }
 
     func togglePause() {
-        if isPaused {
-            isPaused = false
-            startBackgroundTask()
-            timer = Timer.scheduledTimer(withTimeInterval: updateInterval, repeats: true) { [weak self] _ in
-                self?.advanceToNextPoint()
-            }
-            RunLoop.current.add(timer!, forMode: .common)
-        } else {
-            isPaused = true
-            timer?.invalidate()
-            timer = nil
-            endBackgroundTask()
-        }
+        isPaused = playback.togglePause()
     }
 
     func clearRoute() {
@@ -330,85 +309,11 @@ class RouteSimulator: NSObject, ObservableObject, CLLocationManagerDelegate {
     }
 
     func stopSimulation() {
-        timer?.invalidate()
-        timer = nil
+        playback.stop()
         isSimulating = false
         isPaused = false
         currentPointIndex = 0
         progress = 0.0
         currentPosition = nil
-        locationManager.stopUpdatingLocation()
-        endBackgroundTask()
-        LocSimManager.stopLocSim()
-    }
-
-    private func advanceToNextPoint() {
-        currentPointIndex += 1
-
-        if currentPointIndex >= routePoints.count {
-            // Route completed!
-            // We STOP the timer but do NOT call stopLocSim()
-            // This keeps the user's location fixed at the destination.
-            DispatchQueue.main.async { [weak self] in
-                guard let self = self else { return }
-                self.timer?.invalidate()
-                self.timer = nil
-                self.isSimulating = false // UI shows it's finished
-                self.isPaused = false
-                self.progress = 1.0
-                self.endBackgroundTask()
-                self.locationManager.stopUpdatingLocation()
-                // IMPORTANT: We do NOT call LocSimManager.stopLocSim() here
-                // so the fake location stays at the last point.
-            }
-            return
-        }
-
-        updateLocation(at: currentPointIndex)
-
-        DispatchQueue.main.async { [weak self] in
-            guard let self = self else { return }
-            self.progress = Double(self.currentPointIndex) / Double(max(self.totalPoints - 1, 1))
-        }
-    }
-
-    private func updateLocation(at index: Int) {
-        guard index < routePoints.count else { return }
-        var wgsCoord = routePoints[index]
-
-        // MARK: - Human-like Realism
-        // Add tiny random jitter (0.5 - 1.5 meters) to look less "robotic"
-        let latJitter = Double.random(in: -0.00001...0.00001)
-        let lngJitter = Double.random(in: -0.00001...0.00001)
-        wgsCoord.latitude += latJitter
-        wgsCoord.longitude += lngJitter
-
-        let displayCoord = CoordTransform.wgs84ToMap(wgsCoord, mode: .current)
-        DispatchQueue.main.async { [weak self] in
-            self?.currentPosition = displayCoord
-        }
-
-        let location = CLLocation(
-            coordinate: wgsCoord,
-            altitude: altitude + Double.random(in: -0.5...0.5),
-            horizontalAccuracy: Double.random(in: 3.0...6.0),
-            verticalAccuracy: 5,
-            timestamp: Date()
-        )
-        LocSimManager.startLocSim(location: location)
-    }
-
-    // MARK: - Background Task Management
-    private func startBackgroundTask() {
-        backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "RouteSimulation") { [weak self] in
-            self?.endBackgroundTask()
-        }
-    }
-
-    private func endBackgroundTask() {
-        if backgroundTask != .invalid {
-            UIApplication.shared.endBackgroundTask(backgroundTask)
-            backgroundTask = .invalid
-        }
     }
 }

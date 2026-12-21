@@ -806,25 +806,8 @@ struct ScheduledLocationEditor: View {
     @State private var manualCRS: CoordinateSystem = .wgs84
 
     // Scheduled route state (stored strictly in WGS-84)
-    @State private var routeStartName: String
-    @State private var routeStartCoord: CLLocationCoordinate2D?
-    @State private var routeStartQuery = ""
-    @State private var routeStartResults: [MKMapItem] = []
-    @State private var isSearchingRouteStart = false
-    @State private var showStartManual = false
-    @State private var startManualLat = ""
-    @State private var startManualLon = ""
-    @State private var startManualCRS: CoordinateSystem = .wgs84
-
-    @State private var routeEndName: String
-    @State private var routeEndCoord: CLLocationCoordinate2D?
-    @State private var routeEndQuery = ""
-    @State private var routeEndResults: [MKMapItem] = []
-    @State private var isSearchingRouteEnd = false
-    @State private var showEndManual = false
-    @State private var endManualLat = ""
-    @State private var endManualLon = ""
-    @State private var endManualCRS: CoordinateSystem = .wgs84
+    @StateObject private var routeStartModel: PlaceInputModel
+    @StateObject private var routeEndModel: PlaceInputModel
 
     @State private var routeTravelMode: TravelMode
     @State private var routeSpeedMultiplier: Double
@@ -898,15 +881,14 @@ struct ScheduledLocationEditor: View {
             initialEndCoord = nil
         }
 
-        _routeStartName = State(initialValue: task?.routeStartName ?? "")
-        _routeStartCoord = State(initialValue: initialStartCoord)
-        _startManualLat = State(initialValue: initialStartCoord.map { String(format: "%.6f", $0.latitude) } ?? "")
-        _startManualLon = State(initialValue: initialStartCoord.map { String(format: "%.6f", $0.longitude) } ?? "")
-
-        _routeEndName = State(initialValue: task?.routeEndName ?? "")
-        _routeEndCoord = State(initialValue: initialEndCoord)
-        _endManualLat = State(initialValue: initialEndCoord.map { String(format: "%.6f", $0.latitude) } ?? "")
-        _endManualLon = State(initialValue: initialEndCoord.map { String(format: "%.6f", $0.longitude) } ?? "")
+        _routeStartModel = StateObject(wrappedValue: PlaceInputModel(
+            name: task?.routeStartName ?? "",
+            coordinate: initialStartCoord
+        ))
+        _routeEndModel = StateObject(wrappedValue: PlaceInputModel(
+            name: task?.routeEndName ?? "",
+            coordinate: initialEndCoord
+        ))
 
         let initialMode = task?.resolvedTravelMode ?? .driving
         let initialMult = task?.resolvedSpeedMultiplier ?? 1.0
@@ -974,7 +956,7 @@ struct ScheduledLocationEditor: View {
                         .disabled(isRunningTask)
                         .opacity(isRunningTask ? 0.6 : 1.0)
                     routeModeSection
-                    if routeStartCoord != nil && routeEndCoord != nil {
+                    if routeStartModel.coordinate != nil && routeEndModel.coordinate != nil {
                         routePreviewSection
                     }
                 }
@@ -1125,8 +1107,8 @@ struct ScheduledLocationEditor: View {
                     title: String(localized: "Select Start Point"),
                     accentColor: .green
                 ) { item in
-                    setRouteStart(
-                        coord: CLLocationCoordinate2D(latitude: item.lat, longitude: item.long),
+                    routeStartModel.select(
+                        coordinate: CLLocationCoordinate2D(latitude: item.lat, longitude: item.long),
                         name: item.name
                     )
                 }
@@ -1135,12 +1117,18 @@ struct ScheduledLocationEditor: View {
                     title: String(localized: "Select Destination"),
                     accentColor: .red
                 ) { item in
-                    setRouteEnd(
-                        coord: CLLocationCoordinate2D(latitude: item.lat, longitude: item.long),
+                    routeEndModel.select(
+                        coordinate: CLLocationCoordinate2D(latitude: item.lat, longitude: item.long),
                         name: item.name
                     )
                 }
             }
+        }
+        .onChange(of: routeStartModel.selectionVersion) { _ in
+            handleRouteEndpointSelection()
+        }
+        .onChange(of: routeEndModel.selectionVersion) { _ in
+            handleRouteEndpointSelection()
         }
     }
 
@@ -1257,22 +1245,21 @@ struct ScheduledLocationEditor: View {
                 title: String(localized: "Start Point"),
                 icon: "play.circle.fill",
                 tint: .green,
-                selectedName: routeStartName,
-                selectedCoord: routeStartCoord,
-                query: $routeStartQuery,
-                isSearching: isSearchingRouteStart,
-                results: routeStartResults,
-                showManual: $showStartManual,
-                manualLat: $startManualLat,
-                manualLon: $startManualLon,
-                manualCRS: $startManualCRS,
-                onSearch: { searchRouteEndpoint(isStart: true) },
+                selectedName: routeStartModel.name,
+                selectedCoord: routeStartModel.coordinate,
+                query: $routeStartModel.query,
+                isSearching: routeStartModel.isSearching,
+                results: routeStartModel.results,
+                showManual: $routeStartModel.showManual,
+                manualLat: $routeStartModel.manualLat,
+                manualLon: $routeStartModel.manualLon,
+                manualCRS: $routeStartModel.manualCRS,
+                onSearch: { routeStartModel.search() },
                 onPickFavorite: { activeSheet = .routeStartFavorite },
                 onSelectResult: { item in
-                    let wgs = CoordTransform.mapToWgs84(item.placemark.coordinate, mode: .current)
-                    setRouteStart(coord: wgs, name: item.name ?? String(localized: "Start"))
+                    routeStartModel.select(mapItem: item, defaultName: String(localized: "Start"))
                 },
-                onApplyManual: { applyRouteManualCoordinate(isStart: true) }
+                onApplyManual: { routeStartModel.applyManualCoordinate() }
             )
 
             HStack {
@@ -1284,7 +1271,7 @@ struct ScheduledLocationEditor: View {
                         .font(.caption.weight(.semibold))
                 }
                 .buttonStyle(.borderless)
-                .disabled(routeStartCoord == nil && routeEndCoord == nil)
+                .disabled(routeStartModel.coordinate == nil && routeEndModel.coordinate == nil)
                 Spacer()
             }
 
@@ -1292,22 +1279,21 @@ struct ScheduledLocationEditor: View {
                 title: String(localized: "Destination"),
                 icon: "flag.checkered.circle.fill",
                 tint: .red,
-                selectedName: routeEndName,
-                selectedCoord: routeEndCoord,
-                query: $routeEndQuery,
-                isSearching: isSearchingRouteEnd,
-                results: routeEndResults,
-                showManual: $showEndManual,
-                manualLat: $endManualLat,
-                manualLon: $endManualLon,
-                manualCRS: $endManualCRS,
-                onSearch: { searchRouteEndpoint(isStart: false) },
+                selectedName: routeEndModel.name,
+                selectedCoord: routeEndModel.coordinate,
+                query: $routeEndModel.query,
+                isSearching: routeEndModel.isSearching,
+                results: routeEndModel.results,
+                showManual: $routeEndModel.showManual,
+                manualLat: $routeEndModel.manualLat,
+                manualLon: $routeEndModel.manualLon,
+                manualCRS: $routeEndModel.manualCRS,
+                onSearch: { routeEndModel.search() },
                 onPickFavorite: { activeSheet = .routeEndFavorite },
                 onSelectResult: { item in
-                    let wgs = CoordTransform.mapToWgs84(item.placemark.coordinate, mode: .current)
-                    setRouteEnd(coord: wgs, name: item.name ?? String(localized: "Destination"))
+                    routeEndModel.select(mapItem: item, defaultName: String(localized: "Destination"))
                 },
-                onApplyManual: { applyRouteManualCoordinate(isStart: false) }
+                onApplyManual: { routeEndModel.applyManualCoordinate() }
             )
         }
     }
@@ -1464,7 +1450,7 @@ struct ScheduledLocationEditor: View {
                         guard routeTravelMode != mode else { return }
                         routeTravelMode = mode
                         updateDurationForCurrentSpeed()
-                        if routeStartCoord != nil && routeEndCoord != nil {
+                        if routeStartModel.coordinate != nil && routeEndModel.coordinate != nil {
                             calculateRoutes()
                         }
                     } label: {
@@ -1761,112 +1747,15 @@ struct ScheduledLocationEditor: View {
 
     // MARK: - Route actions
 
-    private func searchRouteEndpoint(isStart: Bool) {
-        let rawQuery = (isStart ? routeStartQuery : routeEndQuery)
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !rawQuery.isEmpty else { return }
-
-        // Auto-detect pasted coordinates before issuing a network search.
-        if let parsed = CoordTransform.parseCoordinateString(rawQuery) {
-            let crs = isStart ? startManualCRS : endManualCRS
-            let wgs = CoordTransform.toWgs84(
-                CLLocationCoordinate2D(latitude: parsed.lat, longitude: parsed.lon),
-                from: crs
-            )
-            let label = String(format: "%.4f, %.4f", wgs.latitude, wgs.longitude)
-            if isStart {
-                setRouteStart(coord: wgs, name: label)
-            } else {
-                setRouteEnd(coord: wgs, name: label)
-            }
-            return
-        }
-
-        if isStart { isSearchingRouteStart = true } else { isSearchingRouteEnd = true }
-        let request = MKLocalSearch.Request()
-        request.naturalLanguageQuery = rawQuery
-        MKLocalSearch(request: request).start { response, _ in
-            DispatchQueue.main.async {
-                if isStart {
-                    isSearchingRouteStart = false
-                    routeStartResults = response?.mapItems ?? []
-                } else {
-                    isSearchingRouteEnd = false
-                    routeEndResults = response?.mapItems ?? []
-                }
-                if (response?.mapItems ?? []).isEmpty {
-                    UIApplication.shared.alert(body: String(
-                        format: String(localized: "No results found for '%@'"),
-                        rawQuery
-                    ))
-                }
-            }
-        }
-    }
-
-    private func applyRouteManualCoordinate(isStart: Bool) {
-        let latText = (isStart ? startManualLat : endManualLat).trimmingCharacters(in: .whitespaces)
-        let lonText = (isStart ? startManualLon : endManualLon).trimmingCharacters(in: .whitespaces)
-        let crs = isStart ? startManualCRS : endManualCRS
-        guard let lat = Double(latText),
-              let lon = Double(lonText),
-              (-90...90).contains(lat),
-              (-180...180).contains(lon) else {
-            UIApplication.shared.alert(body: String(localized: "Enter a valid latitude and longitude."))
-            return
-        }
-        let wgs = CoordTransform.toWgs84(CLLocationCoordinate2D(latitude: lat, longitude: lon), from: crs)
-        let label = String(format: "%.4f, %.4f", wgs.latitude, wgs.longitude)
-        if isStart {
-            setRouteStart(coord: wgs, name: label)
-        } else {
-            setRouteEnd(coord: wgs, name: label)
-        }
-    }
-
-    private func setRouteStart(coord: CLLocationCoordinate2D, name: String) {
-        routeStartCoord = coord
-        routeStartName = name
-        startManualLat = String(format: "%.6f", coord.latitude)
-        startManualLon = String(format: "%.6f", coord.longitude)
-        routeStartResults = []
-        routeStartQuery = ""
-        if routeEndCoord != nil {
-            calculateRoutes()
-        }
-    }
-
-    private func setRouteEnd(coord: CLLocationCoordinate2D, name: String) {
-        routeEndCoord = coord
-        routeEndName = name
-        endManualLat = String(format: "%.6f", coord.latitude)
-        endManualLon = String(format: "%.6f", coord.longitude)
-        routeEndResults = []
-        routeEndQuery = ""
-        if routeStartCoord != nil {
+    private func handleRouteEndpointSelection() {
+        if routeStartModel.coordinate != nil && routeEndModel.coordinate != nil {
             calculateRoutes()
         }
     }
 
     private func swapRouteEndpoints() {
-        let oldStartCoord = routeStartCoord
-        let oldStartName = routeStartName
-        let oldStartLat = startManualLat
-        let oldStartLon = startManualLon
-
-        routeStartCoord = routeEndCoord
-        routeStartName = routeEndName
-        startManualLat = endManualLat
-        startManualLon = endManualLon
-
-        routeEndCoord = oldStartCoord
-        routeEndName = oldStartName
-        endManualLat = oldStartLat
-        endManualLon = oldStartLon
-
-        routeStartResults = []
-        routeEndResults = []
-        if routeStartCoord != nil && routeEndCoord != nil {
+        routeStartModel.swap(with: routeEndModel)
+        if routeStartModel.coordinate != nil && routeEndModel.coordinate != nil {
             calculateRoutes()
         } else {
             calculatedRoutes = []
@@ -1877,7 +1766,7 @@ struct ScheduledLocationEditor: View {
     }
 
     private func calculateRoutes() {
-        guard let startWgs = routeStartCoord, let endWgs = routeEndCoord else { return }
+        guard let startWgs = routeStartModel.coordinate, let endWgs = routeEndModel.coordinate else { return }
         routeRequestToken += 1
         let token = routeRequestToken
         isCalculatingRoute = true
@@ -1952,8 +1841,8 @@ struct ScheduledLocationEditor: View {
             updated.name = trimmedName.isEmpty ? String(localized: "Scheduled Location") : trimmedName
         case .simulateRoute:
             if trimmedName.isEmpty {
-                if !routeStartName.isEmpty && !routeEndName.isEmpty {
-                    updated.name = "\(routeStartName) → \(routeEndName)"
+                if !routeStartModel.name.isEmpty && !routeEndModel.name.isEmpty {
+                    updated.name = "\(routeStartModel.name) → \(routeEndModel.name)"
                 } else {
                     updated.name = String(localized: "Scheduled Route")
                 }
@@ -1971,12 +1860,12 @@ struct ScheduledLocationEditor: View {
             updated.latitude = latitude
             updated.longitude = longitude
         } else if action == .simulateRoute {
-            updated.routeStartName = routeStartName.isEmpty ? String(localized: "Start") : routeStartName
-            updated.routeStartLat = routeStartCoord?.latitude
-            updated.routeStartLon = routeStartCoord?.longitude
-            updated.routeEndName = routeEndName.isEmpty ? String(localized: "Destination") : routeEndName
-            updated.routeEndLat = routeEndCoord?.latitude
-            updated.routeEndLon = routeEndCoord?.longitude
+            updated.routeStartName = routeStartModel.name.isEmpty ? String(localized: "Start") : routeStartModel.name
+            updated.routeStartLat = routeStartModel.coordinate?.latitude
+            updated.routeStartLon = routeStartModel.coordinate?.longitude
+            updated.routeEndName = routeEndModel.name.isEmpty ? String(localized: "Destination") : routeEndModel.name
+            updated.routeEndLat = routeEndModel.coordinate?.latitude
+            updated.routeEndLon = routeEndModel.coordinate?.longitude
             updated.routeTravelMode = routeTravelMode.rawValue
             updated.routeSpeedMultiplier = routeSpeedMultiplier
             updated.routeDistance = routeDistance
@@ -2014,7 +1903,7 @@ struct ScheduledLocationEditor: View {
                 UIApplication.shared.alert(title: noticeTitle, body: String(localized: "Please wait for route calculation to finish."))
                 return
             }
-            guard routeStartCoord != nil, routeEndCoord != nil else {
+            guard routeStartModel.coordinate != nil, routeEndModel.coordinate != nil else {
                 UIApplication.shared.alert(title: noticeTitle, body: String(localized: "Please select both a start point and a destination."))
                 return
             }

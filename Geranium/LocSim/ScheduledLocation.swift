@@ -816,7 +816,7 @@ final class ScheduledLocationManager: ObservableObject {
         }
         writeStopRouteSignal("stop")
         if stopSimulation {
-            LocSimManager.stopLocSim()
+            SimulationService.stop()
         }
         clearActiveRouteOptimistically(stoppedSimulation: stopSimulation)
     }

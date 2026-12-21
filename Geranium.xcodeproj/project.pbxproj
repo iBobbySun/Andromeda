@@ -36,6 +36,11 @@
 		C0DE20090000000000000009 /* StorageLogging.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE20050000000000000005 /* StorageLogging.swift */; };
 		C0DE20100000000000000010 /* FavoriteStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE20060000000000000006 /* FavoriteStore.swift */; };
 		C0DE30020000000000000002 /* TravelMode+App.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE30010000000000000001 /* TravelMode+App.swift */; };
+		C0DE40060000000000000006 /* SimulationState.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE40020000000000000002 /* SimulationState.swift */; };
+		C0DE40070000000000000007 /* LocationSimulator.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE40030000000000000003 /* LocationSimulator.swift */; };
+		C0DE40080000000000000008 /* SimulationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE40040000000000000004 /* SimulationService.swift */; };
+		C0DE40090000000000000009 /* RoutePlaybackService.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE40050000000000000005 /* RoutePlaybackService.swift */; };
+		C0DE40110000000000000011 /* PlaceInputModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE40100000000000000010 /* PlaceInputModel.swift */; };
 		C0DE00070000000000000007 /* CoordTransform+App.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00050000000000000005 /* CoordTransform+App.swift */; };
 		C0DE00090000000000000009 /* GPXDocumentPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00080000000000000008 /* GPXDocumentPicker.swift */; };
 		7989FD032B347EEA00FBAB8D /* LocSimView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7989FD022B347EEA00FBAB8D /* LocSimView.swift */; };
@@ -180,6 +185,11 @@
 		C0DE20050000000000000005 /* StorageLogging.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StorageLogging.swift; sourceTree = "<group>"; };
 		C0DE20060000000000000006 /* FavoriteStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FavoriteStore.swift; sourceTree = "<group>"; };
 		C0DE30010000000000000001 /* TravelMode+App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "TravelMode+App.swift"; sourceTree = "<group>"; };
+		C0DE40020000000000000002 /* SimulationState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SimulationState.swift; sourceTree = "<group>"; };
+		C0DE40030000000000000003 /* LocationSimulator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocationSimulator.swift; sourceTree = "<group>"; };
+		C0DE40040000000000000004 /* SimulationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SimulationService.swift; sourceTree = "<group>"; };
+		C0DE40050000000000000005 /* RoutePlaybackService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoutePlaybackService.swift; sourceTree = "<group>"; };
+		C0DE40100000000000000010 /* PlaceInputModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaceInputModel.swift; sourceTree = "<group>"; };
 		C0DE00080000000000000008 /* GPXDocumentPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GPXDocumentPicker.swift; sourceTree = "<group>"; };
 		F82C58072E37790100F76DFA /* RouteSimView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RouteSimView.swift; sourceTree = "<group>"; };
 		FAA456D12B265FEA00FC7287 /* Geranium.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Geranium.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -293,6 +303,7 @@
 			children = (
 				C0DE00050000000000000005 /* CoordTransform+App.swift */,
 				C0DE30010000000000000001 /* TravelMode+App.swift */,
+				C0DE40100000000000000010 /* PlaceInputModel.swift */,
 				C0DE00080000000000000008 /* GPXDocumentPicker.swift */,
 				7989FD0B2B348A8600FBAB8D /* BookMark */,
 				7989FD052B3486B100FBAB8D /* CustomMapView.swift */,
@@ -355,6 +366,7 @@
 			children = (
 				C0DE20020000000000000002 /* Storage */,
 				C0DE10020000000000000002 /* Settings */,
+				C0DE40010000000000000001 /* Location */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -366,6 +378,17 @@
 				C0DE10040000000000000004 /* SettingsSnapshot.swift */,
 			);
 			path = Settings;
+			sourceTree = "<group>";
+		};
+		C0DE40010000000000000001 /* Location */ = {
+			isa = PBXGroup;
+			children = (
+				C0DE40020000000000000002 /* SimulationState.swift */,
+				C0DE40030000000000000003 /* LocationSimulator.swift */,
+				C0DE40040000000000000004 /* SimulationService.swift */,
+				C0DE40050000000000000005 /* RoutePlaybackService.swift */,
+			);
+			path = Location;
 			sourceTree = "<group>";
 		};
 		C0DE20020000000000000002 /* Storage */ = {
@@ -691,6 +714,11 @@
 				C0DE20090000000000000009 /* StorageLogging.swift in Sources */,
 				C0DE20100000000000000010 /* FavoriteStore.swift in Sources */,
 				C0DE30020000000000000002 /* TravelMode+App.swift in Sources */,
+				C0DE40060000000000000006 /* SimulationState.swift in Sources */,
+				C0DE40070000000000000007 /* LocationSimulator.swift in Sources */,
+				C0DE40080000000000000008 /* SimulationService.swift in Sources */,
+				C0DE40090000000000000009 /* RoutePlaybackService.swift in Sources */,
+				C0DE40110000000000000011 /* PlaceInputModel.swift in Sources */,
 				790301C52B3794480044E30A /* SettingsView.swift in Sources */,
 				79DF26992B31C90C005D81D2 /* WelcomeView.swift in Sources */,
 				7989FD032B347EEA00FBAB8D /* LocSimView.swift in Sources */,
