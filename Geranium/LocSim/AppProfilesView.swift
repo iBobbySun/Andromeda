@@ -73,6 +73,7 @@ struct AppProfilesView: View {
     var currentLat: Double
     var currentLong: Double
     var hasActiveLocation: Bool = false
+    var onStopAll: (() -> Void)? = nil
     var onActivate: (Double, Double, String) -> Void
 
     @StateObject private var manager = AppProfileManager()
@@ -179,7 +180,11 @@ struct AppProfilesView: View {
             Section {
                 Button(action: {
                     manager.clearActive()
-                    SimulationService.stop()
+                    if let onStopAll = onStopAll {
+                        onStopAll()
+                    } else {
+                        SimulationService.stop()
+                    }
                     AlertKitAPI.present(title: String(localized: "All Stopped"), icon: .done, style: .iOS17AppleMusic, haptic: .success)
                 }) {
                     HStack {

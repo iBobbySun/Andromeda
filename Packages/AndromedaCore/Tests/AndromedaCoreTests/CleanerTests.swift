@@ -216,8 +216,20 @@ final class CleanerTests: XCTestCase {
             "/private/var/mobile",
             "/var/mobile/Library",
             "/var/mobile/Containers",
+            "/VAR/MOBILE/LIBRARY",
+            "/var/mobile/Library/Preferences",
+            "/var/mobile/Library/Preferences/com.apple.foo.plist",
+            "/var/mobile/Library/SpringBoard",
+            "/private/var/db",
+            "/var/db/com.apple.xpc.launchd/disabled.plist",
+            "/var/mobile/Containers/Data",
+            "/var/mobile/Containers/Data/Application",
+            "/var/mobile/Containers/Data/Application/ABCDEF",
+            "/var/mobile/Containers/Shared/AppGroup/ABCDEF",
             "/System",
+            "/System/Library",
             "/Library",
+            "/Library/Preferences",
             "/Applications",
             "/usr",
             "/bin",
@@ -235,12 +247,31 @@ final class CleanerTests: XCTestCase {
         let accepted = [
             "/var/tmp/",
             "/var/log/",
+            "/var/logs/",
             "/var/mobile/Library/Caches/",
             "/var/mobile/Library/Logs/",
+            "/var/mobile/Library/Mail/MessageData",
+            "/var/mobile/Containers/Data/Application/ABCDEF/Library/Caches/",
+            "/var/MobileSoftwareUpdate/MobileAsset/AssetsV2/com_apple_MobileAsset_SoftwareUpdate/",
             "/custom/a",
         ]
         for path in accepted {
             XCTAssertTrue(CleanerPathCollector.isSafePath(path), "Expected safe: \(path)")
         }
+    }
+
+    func testIsSafePathRejectsSymlinkToProtectedDirectory() throws {
+        let fileManager = FileManager.default
+        let directory = fileManager.temporaryDirectory
+            .appendingPathComponent("andromeda-cleaner-test-\(UUID().uuidString)")
+        try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? fileManager.removeItem(at: directory) }
+
+        let link = directory.appendingPathComponent("etc-link")
+        try fileManager.createSymbolicLink(
+            at: link,
+            withDestinationURL: URL(fileURLWithPath: "/etc")
+        )
+        XCTAssertFalse(CleanerPathCollector.isSafePath(link.path))
     }
 }

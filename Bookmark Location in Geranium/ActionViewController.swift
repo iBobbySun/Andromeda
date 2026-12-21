@@ -26,60 +26,83 @@ class ActionViewController: UIViewController {
     }
 
     @IBAction func saveButtonPressed(_ sender: UIButton) {
-        if let sharedItems = extensionContext?.inputItems as? [NSExtensionItem],
-           let firstItem = sharedItems.first,
-           let attachments = firstItem.attachments {
-            
-            for provider in attachments {
-                if provider.hasItemConformingToTypeIdentifier(UTType.url.identifier as String) {
-                    provider.loadItem(forTypeIdentifier: UTType.url.identifier as String, options: nil, completionHandler: { (url, error) in
-                        if let url = url as? URL {
-                            if let latitude = self.getParameter(from: url, key: "ll")?.components(separatedBy: ",").first,
-                               let longitude = self.getParameter(from: url, key: "ll")?.components(separatedBy: ",").last,
-                               let latitudeDouble = Double(latitude),
-                               let longitudeDouble = Double(longitude) {
-                                DispatchQueue.main.async {
-                                    let bookmarkName = self.textField.text
-                                    let wgsCoord = CoordTransform.mapToWgs84(
-                                        CLLocationCoordinate2D(latitude: latitudeDouble, longitude: longitudeDouble),
-                                        mode: .current
-                                    )
-                                    print(self.BookMarkSave(lat: wgsCoord.latitude, long: wgsCoord.longitude, name: bookmarkName ?? ""))
-                                    self.done()
-                                }
-                            }
-                        }
-                    })
-                }
-            }
+        guard let sharedItems = extensionContext?.inputItems as? [NSExtensionItem] else {
+            finish()
+            return
         }
-        dismiss(animated: true) {
+        let attachments = sharedItems.flatMap { $0.attachments ?? [] }
+        guard let provider = attachments.first(where: {
+            $0.hasItemConformingToTypeIdentifier(UTType.url.identifier as String)
+        }) else {
+            finish()
+            return
+        }
+        let bookmarkName = textField.text ?? ""
+        provider.loadItem(forTypeIdentifier: UTType.url.identifier as String, options: nil) { [weak self] item, _ in
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                let url: URL?
+                if let directURL = item as? URL {
+                    url = directURL
+                } else if let nsURL = item as? NSURL {
+                    url = nsURL as URL
+                } else {
+                    url = nil
+                }
+                if let url = url,
+                   let ll = self.getParameter(from: url, key: "ll") {
+                    let parts = ll.components(separatedBy: ",")
+                    if parts.count >= 2,
+                       let latitude = Double(parts[0].trimmingCharacters(in: .whitespacesAndNewlines)),
+                       let longitude = Double(parts[1].trimmingCharacters(in: .whitespacesAndNewlines)) {
+                        let wgsCoord = CoordTransform.mapToWgs84(
+                            CLLocationCoordinate2D(latitude: latitude, longitude: longitude),
+                            mode: .current
+                        )
+                        if !self.BookMarkSave(lat: wgsCoord.latitude, long: wgsCoord.longitude, name: bookmarkName) {
+                            NSLog("BookMarkSave failed: App Group UserDefaults is unavailable")
+                        }
+                    }
+                }
+                self.finish()
+            }
         }
     }
 
     @IBAction func done() {
-        self.extensionContext?.completeRequest(returningItems: self.extensionContext!.inputItems, completionHandler: nil)
+        finish()
     }
-    
+
+    private func finish() {
+        dismiss(animated: true) { [weak self] in
+            guard let self = self else { return }
+            self.extensionContext?.completeRequest(
+                returningItems: self.extensionContext?.inputItems,
+                completionHandler: nil
+            )
+        }
+    }
+
     let sharedUserDefaultsSuiteName = "group.live.cclerc.geraniumBookmarks"
 
     func BookMarkSave(lat: Double, long: Double, name: String) -> Bool {
+        guard let sharedUserDefaults = UserDefaults(suiteName: sharedUserDefaultsSuiteName) else {
+            return false
+        }
         let bookmark: [String: Any] = ["name": name, "lat": lat, "long": long]
         var bookmarks = BookMarkRetrieve()
         bookmarks.append(bookmark)
-        let sharedUserDefaults = UserDefaults(suiteName: sharedUserDefaultsSuiteName)
-        sharedUserDefaults?.set(bookmarks, forKey: "bookmarks")
+        sharedUserDefaults.set(bookmarks, forKey: "bookmarks")
         successVibrate()
         return true
     }
 
     func BookMarkRetrieve() -> [[String: Any]] {
-        let sharedUserDefaults = UserDefaults(suiteName: sharedUserDefaultsSuiteName)
-        if let bookmarks = sharedUserDefaults?.array(forKey: "bookmarks") as? [[String: Any]] {
-            return bookmarks
-        } else {
+        guard let sharedUserDefaults = UserDefaults(suiteName: sharedUserDefaultsSuiteName),
+              let bookmarks = sharedUserDefaults.array(forKey: "bookmarks") else {
             return []
         }
+        return bookmarks.compactMap { $0 as? [String: Any] }
     }
 }
 

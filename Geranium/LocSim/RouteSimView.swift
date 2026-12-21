@@ -18,7 +18,8 @@ struct RouteSimSheet: View {
     @StateObject private var endPlace = PlaceInputModel()
     @State private var selectedMode: TravelMode = .driving
     @State private var routeReady: Bool = false
-    @State private var suppressRouteInvalidation: Bool = false
+    @State private var ignoredStartSelectionVersion: Int? = nil
+    @State private var ignoredEndSelectionVersion: Int? = nil
     @State private var speedMultiplier: Double = 1.0
 
     // GPX CRS selection
@@ -202,7 +203,7 @@ struct RouteSimSheet: View {
                         .padding(.horizontal)
 
                         // MARK: - Route Ready (Apple Maps or GPX / Saved)
-                        if (routeReady || routeSimulator.hasLoadedRoute) && routeSimulator.hasLoadedRoute {
+                        if routeReady && routeSimulator.hasLoadedRoute {
                             VStack(alignment: .leading, spacing: 10) {
                                 if !routeSimulator.availableRoutes.isEmpty {
                                     HStack {
@@ -340,13 +341,17 @@ struct RouteSimSheet: View {
                     }
                 }
             }
-            .onChange(of: startPlace.selectionVersion) { _ in
-                if !suppressRouteInvalidation {
+            .onChange(of: startPlace.selectionVersion) { newValue in
+                if ignoredStartSelectionVersion == newValue {
+                    ignoredStartSelectionVersion = nil
+                } else {
                     routeReady = false
                 }
             }
-            .onChange(of: endPlace.selectionVersion) { _ in
-                if !suppressRouteInvalidation {
+            .onChange(of: endPlace.selectionVersion) { newValue in
+                if ignoredEndSelectionVersion == newValue {
+                    ignoredEndSelectionVersion = nil
+                } else {
                     routeReady = false
                 }
             }
@@ -383,21 +388,19 @@ struct RouteSimSheet: View {
                             routeSimulator.loadSavedRoute(saved)
                             selectedMode = saved.resolvedTravelMode
                             speedMultiplier = SpeedModel.clampedMultiplier(saved.speedMultiplier)
-                            suppressRouteInvalidation = true
                             if let first = saved.coordinates.first {
+                                ignoredStartSelectionVersion = startPlace.selectionVersion + 1
                                 startPlace.select(coordinate: first.clCoordinate, name: saved.startName)
                             } else {
                                 startPlace.name = saved.startName
                             }
                             if let last = saved.coordinates.last {
+                                ignoredEndSelectionVersion = endPlace.selectionVersion + 1
                                 endPlace.select(coordinate: last.clCoordinate, name: saved.endName)
                             } else {
                                 endPlace.name = saved.endName
                             }
                             routeReady = true
-                            DispatchQueue.main.async {
-                                suppressRouteInvalidation = false
-                            }
                             activeSheet = nil
                             showRouteOnMap()
                             AlertKitAPI.present(
@@ -496,22 +499,20 @@ struct RouteSimSheet: View {
             mode: selectedMode,
             speedMult: speedMultiplier
         )
-        suppressRouteInvalidation = true
         if let first = pendingGPXCoords.first {
             let firstWgs = CoordTransform.toWgs84(first, from: crs)
+            ignoredStartSelectionVersion = startPlace.selectionVersion + 1
             startPlace.select(coordinate: firstWgs, name: pendingGPXName)
         }
         if let last = pendingGPXCoords.last {
             let lastWgs = CoordTransform.toWgs84(last, from: crs)
+            ignoredEndSelectionVersion = endPlace.selectionVersion + 1
             endPlace.select(
                 coordinate: lastWgs,
                 name: "\(pendingGPXCoords.count) \(String(localized: "pts"))"
             )
         }
         routeReady = true
-        DispatchQueue.main.async {
-            suppressRouteInvalidation = false
-        }
         showRouteOnMap()
 
         AlertKitAPI.present(

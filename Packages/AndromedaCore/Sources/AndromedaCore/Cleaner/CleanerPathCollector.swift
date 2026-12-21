@@ -86,13 +86,25 @@ public enum CleanerPathCollector {
         "/private/var",
         "/var/mobile",
         "/private/var/mobile",
-        "/var/mobile/Library",
-        "/private/var/mobile/Library",
-        "/var/mobile/Containers",
-        "/private/var/mobile/Containers",
-        "/System",
-        "/Library",
-        "/Applications",
+        "/var/mobile/library",
+        "/private/var/mobile/library",
+        "/var/mobile/containers",
+        "/private/var/mobile/containers",
+        "/var/mobile/containers/data",
+        "/private/var/mobile/containers/data",
+        "/var/mobile/containers/data/application",
+        "/private/var/mobile/containers/data/application",
+        "/var/mobile/containers/shared",
+        "/private/var/mobile/containers/shared",
+        "/var/mobile/containers/shared/appgroup",
+        "/private/var/mobile/containers/shared/appgroup",
+        "/var/mobile/containers/bundle",
+        "/private/var/mobile/containers/bundle",
+        "/var/mobile/containers/bundle/application",
+        "/private/var/mobile/containers/bundle/application",
+        "/system",
+        "/library",
+        "/applications",
         "/usr",
         "/bin",
         "/sbin",
@@ -100,8 +112,55 @@ public enum CleanerPathCollector {
         "/dev",
     ]
 
-    /// Rejects empty, relative, parent-traversal, non-path error messages, and
-    /// broad system/root directories before passing paths to root removal.
+    /// Paths whose descendants are never valid cleanup targets.
+    private static let protectedPrefixes: [String] = [
+        "/system",
+        "/private/system",
+        "/library",
+        "/private/library",
+        "/applications",
+        "/private/applications",
+        "/usr",
+        "/private/usr",
+        "/bin",
+        "/private/bin",
+        "/sbin",
+        "/private/sbin",
+        "/etc",
+        "/private/etc",
+        "/dev",
+        "/private/dev",
+        "/var/db",
+        "/private/var/db",
+        "/var/keychains",
+        "/private/var/keychains",
+        "/var/mobile/library/preferences",
+        "/private/var/mobile/library/preferences",
+        "/var/mobile/library/springboard",
+        "/private/var/mobile/library/springboard",
+        "/var/mobile/library/keychains",
+        "/private/var/mobile/library/keychains",
+        "/var/mobile/library/sms",
+        "/private/var/mobile/library/sms",
+        "/var/mobile/library/addressbook",
+        "/private/var/mobile/library/addressbook",
+        "/var/mobile/library/callhistory",
+        "/private/var/mobile/library/callhistory",
+        "/var/mobile/library/accounts",
+        "/private/var/mobile/library/accounts",
+    ]
+
+    private static let containerRootPrefixes: [String] = [
+        "/var/mobile/containers/data/application/",
+        "/private/var/mobile/containers/data/application/",
+        "/var/mobile/containers/shared/appgroup/",
+        "/private/var/mobile/containers/shared/appgroup/",
+    ]
+
+    /// Rejects empty, relative, parent-traversal, non-path error messages,
+    /// broad system/root directories and sensitive system subtrees before
+    /// passing paths to root removal. Symlinked paths are resolved and compared
+    /// case-insensitively as well.
     public static func isSafePath(_ path: String) -> Bool {
         let trimmed = path.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty,
@@ -110,7 +169,25 @@ public enum CleanerPathCollector {
             return false
         }
         let standardized = (trimmed as NSString).standardizingPath
-        return !protectedPaths.contains(standardized)
+        let resolved = (standardized as NSString).resolvingSymlinksInPath
+        for candidate in [standardized, resolved] {
+            let normalized = candidate.lowercased()
+            if protectedPaths.contains(normalized) {
+                return false
+            }
+            if protectedPrefixes.contains(where: { normalized == $0 || normalized.hasPrefix($0 + "/") }) {
+                return false
+            }
+            for prefix in containerRootPrefixes where normalized.hasPrefix(prefix) {
+                let remainder = normalized
+                    .dropFirst(prefix.count)
+                    .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+                if remainder.isEmpty || !remainder.contains("/") {
+                    return false
+                }
+            }
+        }
+        return true
     }
 
     /// Ordered deletion plan matching the legacy cleanProcess sequence:

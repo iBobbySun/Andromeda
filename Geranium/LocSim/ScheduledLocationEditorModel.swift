@@ -86,6 +86,8 @@ final class ScheduledLocationEditorModel: ObservableObject {
     @Published var isCalculatingRoute = false
     @Published var routeErrorMessage: String? = nil
     private var routeRequestToken: Int = 0
+    private var activeSearch: MKLocalSearch?
+    private var searchGeneration: Int = 0
 
     // Save conflict resolution
     @Published var pendingSaveCandidate: ScheduledLocation? = nil
@@ -195,7 +197,16 @@ final class ScheduledLocationEditorModel: ObservableObject {
 
     // MARK: - Single location actions
 
+    /// Cancels any in-flight MapKit search and invalidates its callback.
+    func cancelSearch() {
+        activeSearch?.cancel()
+        activeSearch = nil
+        searchGeneration += 1
+        isSearching = false
+    }
+
     func performSearch() {
+        cancelSearch()
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return }
         if let parsed = CoordTransform.parseCoordinateString(query) {
@@ -208,12 +219,16 @@ final class ScheduledLocationEditorModel: ObservableObject {
             searchText = ""
             return
         }
+        let generation = searchGeneration
         isSearching = true
         let request = MKLocalSearch.Request()
         request.naturalLanguageQuery = query
-        MKLocalSearch(request: request).start { [weak self] response, _ in
+        let localSearch = MKLocalSearch(request: request)
+        activeSearch = localSearch
+        localSearch.start { [weak self] response, _ in
             Task { @MainActor [weak self] in
-                guard let self = self else { return }
+                guard let self = self, self.searchGeneration == generation else { return }
+                self.activeSearch = nil
                 self.isSearching = false
                 self.searchResults = response?.mapItems ?? []
                 if self.searchResults.isEmpty {
@@ -237,8 +252,14 @@ final class ScheduledLocationEditorModel: ObservableObject {
     }
 
     func applyManualCoordinate() {
-        guard let lat = Double(manualLat.trimmingCharacters(in: .whitespaces)),
-              let lon = Double(manualLon.trimmingCharacters(in: .whitespaces)),
+        let latText = manualLat
+            .replacingOccurrences(of: ",", with: ".")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let lonText = manualLon
+            .replacingOccurrences(of: ",", with: ".")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let lat = Double(latText),
+              let lon = Double(lonText),
               (-90...90).contains(lat),
               (-180...180).contains(lon) else {
             UIApplication.shared.alert(body: String(localized: "Enter a valid latitude and longitude."))
@@ -260,11 +281,15 @@ final class ScheduledLocationEditorModel: ObservableObject {
     }
 
     func setCoordinate(_ coordinate: CLLocationCoordinate2D) {
+        cancelSearch()
         latitude = coordinate.latitude
         longitude = coordinate.longitude
         hasCoordinate = true
         manualLat = String(format: "%.6f", coordinate.latitude)
         manualLon = String(format: "%.6f", coordinate.longitude)
+        // The manual fields now hold WGS-84 values; avoid re-converting them
+        // with the previously selected CRS on the next Apply.
+        manualCRS = .wgs84
     }
 
     // MARK: - Route actions

@@ -66,11 +66,11 @@ func directorySize(at url: URL) -> Int64 {
     let fileManager = FileManager.default
     var isDirectory: ObjCBool = false
     guard fileManager.fileExists(atPath: url.path, isDirectory: &isDirectory) else {
-        return 22
+        return 0
     }
 
     if !isDirectory.boolValue {
-        return 26
+        return 0
     }
 
     var totalSize: Int64 = 0

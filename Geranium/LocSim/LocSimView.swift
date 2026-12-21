@@ -189,9 +189,7 @@ struct LocSimView: View {
                 JoystickView(
                     isActive: $joystickActive,
                     onMove: { newWgsCoord in
-                        if scheduleManager.daemonStatus?.activeRoute != nil {
-                            scheduleManager.yieldActiveDaemonRoute()
-                        }
+                        stopConflictingSimulationForManualInput()
                         joystickCoordinate = newWgsCoord
                         hasActiveLocation = true
                         let location = CLLocation(
@@ -229,7 +227,13 @@ struct LocSimView: View {
             )
         }
         .sheet(isPresented: $bookmarkSheetToggle) {
-            BookMarkSlider(lat: $lat, long: $long)
+            BookMarkSlider(lat: $lat, long: $long) { bookmarkLat, bookmarkLong in
+                startSimulation(
+                    wgs84Coordinate: CLLocationCoordinate2D(latitude: bookmarkLat, longitude: bookmarkLong),
+                    altitude: Double(altitude) ?? 0.0,
+                    moveMap: false
+                )
+            }
         }
         .sheet(isPresented: $showRouteSheet) {
             RouteSimSheet(routeSimulator: routeSimulator, mapRegion: $mapRegion, isPresented: $showRouteSheet)
@@ -283,7 +287,13 @@ struct LocSimView: View {
             )
         }
         .sheet(isPresented: $showAppProfiles) {
-            AppProfilesView(isPresented: $showAppProfiles, currentLat: lat, currentLong: long, hasActiveLocation: hasActiveLocation) { profLat, profLong, name in
+            AppProfilesView(
+                isPresented: $showAppProfiles,
+                currentLat: lat,
+                currentLong: long,
+                hasActiveLocation: hasActiveLocation,
+                onStopAll: { stopSimulation(showAlert: false) }
+            ) { profLat, profLong, name in
                 let wgsCoord = CLLocationCoordinate2D(latitude: profLat, longitude: profLong)
                 startSimulation(wgs84Coordinate: wgsCoord, altitude: Double(altitude) ?? 0.0, moveMap: true)
                 AlertKitAPI.present(title: name, icon: .done, style: .iOS17AppleMusic, haptic: .success)
@@ -351,9 +361,7 @@ struct LocSimView: View {
 
     /// Entry point for coordinates already in WGS-84 (bookmarks, profiles, manual conversion).
     private func startSimulation(wgs84Coordinate: CLLocationCoordinate2D, altitude: Double, moveMap: Bool) {
-        if scheduleManager.daemonStatus?.activeRoute != nil {
-            scheduleManager.yieldActiveDaemonRoute()
-        }
+        stopConflictingSimulationForManualInput()
         self.lat = wgs84Coordinate.latitude
         self.long = wgs84Coordinate.longitude
         self.hasActiveLocation = true
@@ -383,6 +391,20 @@ struct LocSimView: View {
             style: .iOS17AppleMusic,
             haptic: .success
         )
+    }
+
+    /// Stops any local route replay or daemon-owned simulation that would
+    /// otherwise overwrite a newly requested single-point or joystick location.
+    private func stopConflictingSimulationForManualInput() {
+        if routeSimulator.isSimulating {
+            routeSimulator.stopSimulation()
+        }
+        if scheduleManager.daemonStatus?.activeRoute != nil {
+            scheduleManager.yieldActiveDaemonRoute()
+        }
+        if scheduleManager.isDaemonHoldingSimulation {
+            scheduleManager.recordLocalStop(sendDaemonSignal: false)
+        }
     }
 
     // MARK: - Address Search
@@ -469,9 +491,8 @@ struct LocSimView: View {
         let task = catchUp.task
 
         if task.action == .stopSimulation {
-            if scheduleManager.daemonStatus?.activeRoute != nil {
-                scheduleManager.stopActiveDaemonRoute(stopSimulation: false)
-            }
+            let daemonWasActive = scheduleManager.daemonStatus?.activeRoute != nil || scheduleManager.isDaemonHoldingSimulation
+            scheduleManager.recordLocalStop(sendDaemonSignal: daemonWasActive)
             if routeSimulator.isSimulating {
                 routeSimulator.stopSimulation()
             } else {
@@ -591,7 +612,7 @@ struct LocSimView: View {
         startSimulation(wgs84Coordinate: lastLoc.coordinate, altitude: altitudeValue, moveMap: false)
     }
 
-    private func stopSimulation() {
+    private func stopSimulation(showAlert: Bool = true) {
         let daemonWasActive = scheduleManager.daemonStatus?.activeRoute != nil || scheduleManager.isDaemonHoldingSimulation
         scheduleManager.recordLocalStop(sendDaemonSignal: daemonWasActive)
         if routeSimulator.isSimulating {
@@ -603,12 +624,14 @@ struct LocSimView: View {
         hasActiveLocation = false
         cancelTimer()
         syncScheduledRouteOverlay()
-        AlertKitAPI.present(
-            title: String(localized: "Stopped!"),
-            icon: .done,
-            style: .iOS17AppleMusic,
-            haptic: .success
-        )
+        if showAlert {
+            AlertKitAPI.present(
+                title: String(localized: "Stopped!"),
+                icon: .done,
+                style: .iOS17AppleMusic,
+                haptic: .success
+            )
+        }
     }
 
     private func startRouteFromMap() {
@@ -676,6 +699,9 @@ struct LocSimView: View {
     private func showScheduledTaskOnMap(_ task: ScheduledLocation) {
         let coords = scheduleManager.loadRouteCoordinates(for: task.id)
         guard coords.count >= 2 else { return }
+        if routeSimulator.isSimulating {
+            routeSimulator.stopSimulation()
+        }
         routeSimulator.loadScheduledRoute(
             wgsCoords: coords,
             name: task.name,

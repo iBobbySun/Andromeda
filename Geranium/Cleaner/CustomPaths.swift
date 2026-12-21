@@ -51,13 +51,19 @@ struct CustomPaths: View {
                         ) { chemin, _ in
                             let trimmed = chemin?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
                             if trimmed.isEmpty {
-                                UIApplication.shared.alert(title: "Empty input !!", body: "Please enter a path.")
+                                UIApplication.shared.alert(
+                                    title: String(localized: "Empty input !!"),
+                                    body: String(localized: "Please enter a path.")
+                                )
                             } else if CleanerPathCollector.isSafePath(trimmed) {
                                 paths.append(trimmed)
                                 savePaths()
                                 isAddingPath.toggle()
                             } else {
-                                UIApplication.shared.alert(title: "Invalid path", body: "Please enter a valid absolute path.")
+                                UIApplication.shared.alert(
+                                    title: String(localized: "Invalid path"),
+                                    body: String(localized: "Please enter a valid absolute path.")
+                                )
                             }
                         }
                     }) {

@@ -12832,6 +12832,86 @@
           }
         }
       }
+    },
+    "Invalid path": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "路径无效"
+          }
+        }
+      }
+    },
+    "Please enter a valid absolute path.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请输入有效的绝对路径。"
+          }
+        }
+      }
+    },
+    "Empty input !!": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "输入为空！"
+          }
+        }
+      }
+    },
+    "Please enter a path.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请输入路径。"
+          }
+        }
+      }
+    },
+    "Preferences not restored": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "偏好设置未恢复"
+          }
+        }
+      }
+    },
+    "The disabled daemons were re-enabled, but Screen Time preferences could not be restored. Please manually reboot your device.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已重新启用相关守护进程，但无法恢复屏幕使用时间偏好设置。请手动重启设备。"
+          }
+        }
+      }
+    },
+    "ESTIMATED BREAKDOWN": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "估算明细"
+          }
+        }
+      }
+    },
+    "Category breakdown is an estimate based on total used storage.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分类明细基于已用存储进行估算。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

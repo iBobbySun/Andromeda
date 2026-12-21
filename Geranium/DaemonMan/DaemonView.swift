@@ -11,7 +11,7 @@ import AlertKit
 struct DaemonView: View {
     @State private var searchText = ""
     @State private var daemonFiles: [String] = []
-    @State private var labelForDaemon: String?
+    @State private var daemonLabels: [String: String] = [:]
     @State private var toDisable: [String] = []
     @State private var manageSheet: Bool = false
     @State private var isAlphabeticalOrder: Bool = false
@@ -32,25 +32,25 @@ struct DaemonView: View {
             ForEach(daemonFiles.filter { searchText.isEmpty || $0.localizedCaseInsensitiveContains(searchText) }, id: \.self) { fileName in
                 HStack {
                     if isEditing {
-                            Image(systemName: selectedItems.contains(getLabel(fileName) ?? fileName) ? "checkmark.circle.fill" : "circle")
-                                .foregroundColor(selectedItems.contains(getLabel(fileName) ?? fileName) ? .accentColor : .gray)
+                            Image(systemName: selectedItems.contains(label(for: fileName)) ? "checkmark.circle.fill" : "circle")
+                                .foregroundColor(selectedItems.contains(label(for: fileName)) ? .accentColor : .gray)
                     }
                         Text(fileName)
                             .lineLimit(1)
                             .truncationMode(.tail)
-                            .foregroundColor(toDisable.contains(getLabel(fileName) ?? fileName) ? .red : .primary)
+                            .foregroundColor(toDisable.contains(label(for: fileName)) ? .red : .primary)
                     Spacer()
                 }
                 .contentShape(Rectangle())
                 .onTapGesture {
                     if isEditing {
-                        toggleSelection(for: getLabel(fileName) ?? fileName)
+                        toggleSelection(for: label(for: fileName))
                         toDisable = Array(selectedItems)
                         miniimpactVibrate()
                     }
                 }
                 .swipeActions {
-                    if let existingIndex = toDisable.firstIndex(of: getLabel(fileName) ?? fileName) {
+                    if let existingIndex = toDisable.firstIndex(of: label(for: fileName)) {
                         Button(role: .destructive) {
                             toDisable.remove(at: existingIndex)
                             if isAlphabeticalOrder {
@@ -63,7 +63,7 @@ struct DaemonView: View {
                     }
                     else {
                         Button(role: .destructive) {
-                            toDisable.append(getLabel(fileName) ?? fileName)
+                            toDisable.append(label(for: fileName))
                             if isAlphabeticalOrder {
                                 daemonFiles.sort()
                             }
@@ -177,15 +177,14 @@ struct DaemonView: View {
             }
         }
         .sheet(isPresented:$manageSheet) {
-            CurrentlyDisabledDaemonView()
-                .onDisappear {
-                    AlertKitAPI.present(
-                        title: "Saved !",
-                        icon: .done,
-                        style: .iOS17AppleMusic,
-                        haptic: .success
-                    )
-                }
+            CurrentlyDisabledDaemonView {
+                AlertKitAPI.present(
+                    title: "Saved !",
+                    icon: .done,
+                    style: .iOS17AppleMusic,
+                    haptic: .success
+                )
+            }
         }
     }
     
@@ -195,18 +194,30 @@ struct DaemonView: View {
             let fileManager = FileManager.default
             let files = try fileManager.contentsOfDirectory(atPath: launchDaemonsURL.path)
             daemonFiles = files.map { URL(fileURLWithPath: $0).deletingPathExtension().lastPathComponent }
+            var loadedLabels: [String: String] = [:]
+            var firstReadError: Error?
+            for fileName in daemonFiles {
+                do {
+                    if let label = try PlistService.shared.readDaemonLabel(forFileNamed: fileName) {
+                        loadedLabels[fileName] = label
+                    }
+                } catch {
+                    if firstReadError == nil {
+                        firstReadError = error
+                    }
+                }
+            }
+            daemonLabels = loadedLabels
+            if let firstReadError {
+                UIApplication.shared.alert(body: "Error reading plist: \(firstReadError)")
+            }
         } catch {
             UIApplication.shared.alert(body: "error reading LaunchDaemons directory: \(error)")
         }
     }
-    
-    private func getLabel(_ fileName: String) -> String? {
-        do {
-            return try PlistService.shared.readDaemonLabel(forFileNamed: fileName)
-        } catch {
-            UIApplication.shared.alert(body: "Error reading plist: \(error)")
-            return nil
-        }
+
+    private func label(for fileName: String) -> String {
+        return daemonLabels[fileName] ?? fileName
     }
     
     private func toggleSelection(for SfileName: String) {

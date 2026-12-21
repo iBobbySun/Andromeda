@@ -366,6 +366,15 @@ struct ScheduledLocationsView: View {
             manager.setEnabled(id: task.id, enabled: false)
             return
         }
+        if task.repeatRule == .once {
+            guard let date = task.oneOffDate, date > Date() else {
+                UIApplication.shared.alert(
+                    title: String(localized: "Notice"),
+                    body: String(localized: "Please choose a future date and time.")
+                )
+                return
+            }
+        }
         var candidate = task
         candidate.isEnabled = true
         let conflicts = ScheduleConflictDetector.conflicts(for: candidate, against: manager.tasks)
