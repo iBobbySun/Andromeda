@@ -10,7 +10,7 @@
 [![iOS](https://img.shields.io/badge/iOS-15.0%2B-indigo.svg?style=for-the-badge&logo=apple)](https://github.com/iBobbySun/Andromeda)
 [![TrollStore](https://img.shields.io/badge/Requires-TrollStore-purple.svg?style=for-the-badge)](https://github.com/opa334/TrollStore)
 [![License](https://img.shields.io/badge/License-GPL--3.0-blue.svg?style=for-the-badge)](LICENSE.md)
-[![Version](https://img.shields.io/badge/Version-2.6.9-green.svg?style=for-the-badge)](https://github.com/iBobbySun/Andromeda/releases)
+[![Version](https://img.shields.io/badge/Version-2.6.10-green.svg?style=for-the-badge)](https://github.com/iBobbySun/Andromeda/releases)
 
 **Andromeda** is a powerful, modern iOS utility app featuring location simulation, route navigation, system cleaning, daemon management, and much more — all wrapped in a glassmorphism UI.
 
@@ -18,16 +18,21 @@
 
 ---
 
-## 🆕 What's New in v2.6.9
+## 🆕 What's New in v2.6.10
 
 For full release notes, see [CHANGELOG.md](CHANGELOG.md).
 
-- **📋 Batch Import for Scheduled Tasks**: Added a Batch Import entry in Scheduled Location with a `|`-delimited plain-text template supporting **Location / Route / Stop** tasks. Reference saved Favorites by name or enter coordinates directly (configurable default CRS with explicit `wgs84:` / `gcj02:` / `bd09:` overrides).
-- **✅ Strict Validation & Conflict Detection**: Validates syntax, places, repeat rules, dates, and route parameters line by line, sequentially calculates `MKDirections` routes, and checks intra-batch and existing-task time overlaps — blocking import until all errors and conflicts are fixed.
-- **🔁 Append / Replace & Export**: Supports Append (default) and Replace Existing (with confirmation and live conflict re-check), plus Template, Paste, Export Current, Copy, Clear, and tap-to-copy Favorites reference rows.
+- **⚡ Live Speed Adjustment for Active Scheduled Routes (Protocol v3)**: Added a live 0.1x–10.0x speed slider right inside the Active Scheduled Route banner with seamless, zero-jump speed transitions, real-time ETA recalculation, saved task speed persistence, and an upcoming-task overlap hint.
+- **🔒 Active Task Guards & Map State Sync**: Blocks disabling, deleting, conflict-disabling, or batch-replacing a currently running scheduled task until manually stopped; ensures stopping cleanly restores real GPS on both daemon and app sides and keeps the main map Start/Stop quick-menu button in sync with daemon-driven simulation (including destination hold after arrival).
+- **📋 Batch Import Template & UI Fixes**: "Template" now lists all current Favorites in `#` comments for easy reference; fixed `"Save"` Chinese mistranslation, fixed saving an in-progress one-off route task, removed redundant `"Next:"` labels on one-off/paused tasks, and auto-disables completed one-off tasks.
 
 <details>
-<summary>Previous highlights in v2.6.8 / v2.6.7 / v2.6.6 / v2.6.5 / v2.6.4 / v2.6.3 / v2.6.2 / v2.6.0 (Scheduled Route / Scheduled Location / On-Map Route Controls / Sort / Markers / Start-Stop / China CRS Fix)</summary>
+<summary>Previous highlights in v2.6.9 / v2.6.8 / v2.6.7 / v2.6.6 / v2.6.5 / v2.6.4 / v2.6.3 / v2.6.2 / v2.6.0 (Batch Import / Scheduled Route / Scheduled Location / On-Map Route Controls / Sort / Markers / Start-Stop / China CRS Fix)</summary>
+
+- **v2.6.9**:
+  - **📋 Batch Import for Scheduled Tasks**: Added a Batch Import entry in Scheduled Location with a `|`-delimited plain-text template supporting **Location / Route / Stop** tasks. Reference saved Favorites by name or enter coordinates directly (configurable default CRS with explicit `wgs84:` / `gcj02:` / `bd09:` overrides).
+  - **✅ Strict Validation & Conflict Detection**: Validates syntax, places, repeat rules, dates, and route parameters line by line, sequentially calculates `MKDirections` routes, and checks intra-batch and existing-task time overlaps — blocking import until all errors and conflicts are fixed.
+  - **🔁 Append / Replace & Export**: Supports Append (default) and Replace Existing (with confirmation and live conflict re-check), plus Template, Paste, Export Current, Copy, Clear, and tap-to-copy Favorites reference rows.
 
 - **v2.6.8**:
   - **🛣️ Scheduled Route**: Added a **Scheduled Route** action inside the schedule editor with start/destination selection (address search, pasted/manual coordinates with CRS selection, favorites, and swap), Walking/Cycling/Driving modes, **0.1x – 10.0x speed multiplier**, alternate routes, live duration & arrival time preview, and an optional **Stop Simulation on Arrival** toggle.
@@ -144,7 +149,7 @@ See [docs/USER_GUIDE.md](docs/USER_GUIDE.md) for the complete user guide (Simpli
 
 ### Steps
 
-1. Download the latest `Andromeda_v2.6.9.tipa` from the [**Releases**](https://github.com/iBobbySun/Andromeda/releases) page.
+1. Download the latest `Andromeda_v2.6.10.tipa` from the [**Releases**](https://github.com/iBobbySun/Andromeda/releases) page.
 2. Open **TrollStore** on your iPhone.
 3. Tap **+** and select the downloaded `.tipa` file.
 4. Tap **Install**.

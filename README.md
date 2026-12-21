@@ -10,7 +10,7 @@
 [![iOS](https://img.shields.io/badge/iOS-15.0%2B-indigo.svg?style=for-the-badge&logo=apple)](https://github.com/iBobbySun/Andromeda)
 [![TrollStore](https://img.shields.io/badge/Requires-TrollStore-purple.svg?style=for-the-badge)](https://github.com/opa334/TrollStore)
 [![License](https://img.shields.io/badge/License-GPL--3.0-blue.svg?style=for-the-badge)](LICENSE.md)
-[![Version](https://img.shields.io/badge/Version-2.6.9-green.svg?style=for-the-badge)](https://github.com/iBobbySun/Andromeda/releases)
+[![Version](https://img.shields.io/badge/Version-2.6.10-green.svg?style=for-the-badge)](https://github.com/iBobbySun/Andromeda/releases)
 
 **Andromeda** 是一款面向巨魔（TrollStore）设备的现代 iOS 实用工具，集成了高精度定位模拟、路线导航回放、系统垃圾清理与后台守护进程管理等功能。
 
@@ -18,16 +18,21 @@
 
 ---
 
-## 🆕 v2.6.9 更新内容
+## 🆕 v2.6.10 更新内容
 
 完整更新日志请查看 [CHANGELOG.md](CHANGELOG.md)。
 
-- **📋 批量导入定时定位列表**：定时定位页右上角新增批量导入入口，提供 `|` 分隔纯文本模板（支持 **定位 / 轨迹 / 停止**），可直接填写收藏夹地点名称或经纬度（可选默认坐标系并支持 `wgs84:` / `gcj02:` / `bd09:` 前缀）。
-- **✅ 严格校验与冲突检测**：逐行检查语法、地点、日期与轨迹参数，自动顺序规划轨迹路线并检测批内及与现有任务的时间重叠，存在错误或冲突时阻止导入直至全部修复。
-- **🔁 追加 / 替换与导出**：支持追加（默认）或替换现有列表（切换模式即时重算冲突），内置填入模板、粘贴、导出当前任务、复制、清空及收藏夹名称快捷复制列表。
+- **⚡ 运行中定时轨迹实时调速（协议 v3）**：顶部「正在执行的定时轨迹」卡片新增 0.1x–10.0x 速度滑块，从当前位置无缝变速不跳点、实时更新 ETA 并同步保存至任务；调慢后若预计与下一任务重叠将给出温和提醒。
+- **🔒 运行中任务保护与地图状态同步**：禁止直接关闭/删除/覆盖正在执行的定时任务，须先手动停止并可靠恢复真实 GPS；主地图快捷菜单实时同步后台守护进程定位状态（含到达终点保持定位）。
+- **📋 批量导入模板优化与修复**：点击「填入模板」会在注释中列出当前全部收藏夹地点；修复编辑定时任务右上角误显示「收藏」及运行中一次性任务保存报 `Error` 的问题；一次性任务不再显示「下次」且完成后自动关闭滑块。
 
 <details>
-<summary>查看 v2.6.8 / v2.6.7 / v2.6.6 / v2.6.5 / v2.6.4 / v2.6.3 / v2.6.2 / v2.6.0 主要特性（定时轨迹 / 定时定位 / 路线控制 / 排序 / 起终点标记 / 快捷启停 / 坐标系纠偏）</summary>
+<summary>查看 v2.6.9 / v2.6.8 / v2.6.7 / v2.6.6 / v2.6.5 / v2.6.4 / v2.6.3 / v2.6.2 / v2.6.0 主要特性（批量导入 / 定时轨迹 / 定时定位 / 路线控制 / 排序 / 起终点标记 / 快捷启停 / 坐标系纠偏）</summary>
+
+- **v2.6.9**：
+  - **📋 批量导入定时定位列表**：定时定位页右上角新增批量导入入口，提供 `|` 分隔纯文本模板（支持 **定位 / 轨迹 / 停止**），可直接填写收藏夹地点名称或经纬度（可选默认坐标系并支持 `wgs84:` / `gcj02:` / `bd09:` 前缀）。
+  - **✅ 严格校验与冲突检测**：逐行检查语法、地点、日期与轨迹参数，自动顺序规划轨迹路线并检测批内及与现有任务的时间重叠，存在错误或冲突时阻止导入直至全部修复。
+  - **🔁 追加 / 替换与导出**：支持追加（默认）或替换现有列表（切换模式即时重算冲突），内置填入模板、粘贴、导出当前任务、复制、清空及收藏夹名称快捷复制列表。
 
 - **v2.6.8**：
   - **🛣️ 定时轨迹（Scheduled Route）**：编辑定时任务新增「定时轨迹」类型，支持起点/终点（地名搜索、粘贴/手动经纬度与坐标系、收藏夹、一键互换）、步行/骑行/驾车出行方式、**0.1x – 10.0x 倍率滑块**、备选路线、实时耗时与到达时间预览，以及「到达终点后停止模拟」开关。
@@ -144,7 +149,7 @@
 
 ### 安装步骤
 
-1. 前往 [**Releases**](https://github.com/iBobbySun/Andromeda/releases) 页面下载最新的 `Andromeda_v2.6.9.tipa`。
+1. 前往 [**Releases**](https://github.com/iBobbySun/Andromeda/releases) 页面下载最新的 `Andromeda_v2.6.10.tipa`。
 2. 在 iPhone 上打开 **TrollStore**。
 3. 点击右上角 **+** 号并选择下载好的 `.tipa` 文件。
 4. 点击 **Install** 完成安装。
