@@ -7,53 +7,90 @@
 
 import Foundation
 import SwiftUI
+import AndromedaCore
 
-// Caches
-public var logmobileCachesPath = "/var/mobile/Library/Logs/"
-public var logCachesPath = "/var/log/"
-public var logsCachesPath = "/var/logs/"
-public var tmpCachesPath = "/var/tmp/"
-public var globalCachesPath = "/var/mobile/Library/Caches/com.apple.CacheDeleteAppContainerCaches.deathrow"
-public var mailmessdat = "/var/mobile/Library/Mail/MessageData"
-public var mailattach = "/var/mobile/Library/Mail/AttachmentData"
-public var deletedVideos = "/var/mobile/Media/PhotoData/Thumbnails/VideoKeyFrames/DCIM"
-public var deletedPhotos = "/var/mobile/Media/PhotoData/Thumbnails/V2/PhotoData/CPLAssets"
-public var phototmpCachePath = "/var/mobile/Media/PhotoData/CPL/storage/filecache/"
-public var photoOther = "/var/mobile/Media/PhotoData/Thumbnails/V2/DCIM"
-// Safari Caches
-public var safariCachePath = "\(getBundleDir(bundleID: "com.apple.mobilesafari"))Library/Caches/"
-public var safariImgCachePath = "\(getBundleDir(bundleID: "com.apple.mobilesafari"))Library/Image Cache/"
-// OTA Update
-public var OTAPath = "/var/MobileSoftwareUpdate/MobileAsset/AssetsV2/com_apple_MobileAsset_SoftwareUpdate/"
-// Leftovers
-public var leftovYT = "\(getBundleDir(bundleID: "com.google.ios.youtube"))Documents/Carida_Files/"
-public var leftovTikTok = "\(getBundleDir(bundleID: "com.zhiliaoapp.musically"))/Documents/drafts/"
-public var leftovTwitter = "\(getBundleDir(bundleID: "com.atebits.Tweetie2"))/Caches/"
-public var leftovSpotify = "\(getBundleDir(bundleID: "com.spotify.client"))/Caches/"
+/// Centralized filesystem paths for the Cleaner. Every consumer (cleanup,
+/// size calculation, CustomPaths) reads paths and saved custom paths from here.
+enum CleanerPaths {
+    static let logmobileCachesPath = "/var/mobile/Library/Logs/"
+    static let logCachesPath = "/var/log/"
+    static let logsCachesPath = "/var/logs/"
+    static let tmpCachesPath = "/var/tmp/"
+    static let globalCachesPath = "/var/mobile/Library/Caches/com.apple.CacheDeleteAppContainerCaches.deathrow"
+    static let mailmessdat = "/var/mobile/Library/Mail/MessageData"
+    static let mailattach = "/var/mobile/Library/Mail/AttachmentData"
+    static let deletedVideos = "/var/mobile/Media/PhotoData/Thumbnails/VideoKeyFrames/DCIM"
+    static let deletedPhotos = "/var/mobile/Media/PhotoData/Thumbnails/V2/PhotoData/CPLAssets"
+    static let phototmpCachePath = "/var/mobile/Media/PhotoData/CPL/storage/filecache/"
+    static let photoOther = "/var/mobile/Media/PhotoData/Thumbnails/V2/DCIM"
+    static let OTAPath = "/var/MobileSoftwareUpdate/MobileAsset/AssetsV2/com_apple_MobileAsset_SoftwareUpdate/"
+
+    /// Resolved once per process, like the previous top-level globals.
+    static let catalog: CleanerPathCatalog = {
+        let safariCachePath = "\(getBundleDir(bundleID: "com.apple.mobilesafari"))Library/Caches/"
+        let safariImgCachePath = "\(getBundleDir(bundleID: "com.apple.mobilesafari"))Library/Image Cache/"
+        return CleanerPathCatalog(
+            safariCachePaths: [
+                removeFilePrefix(safariCachePath),
+                removeFilePrefix(safariImgCachePath),
+            ],
+            generalCachePaths: [
+                logCachesPath,
+                logmobileCachesPath,
+                phototmpCachePath,
+                logsCachesPath,
+                globalCachesPath,
+                mailmessdat,
+                mailattach,
+                deletedVideos,
+                deletedPhotos,
+                photoOther,
+            ],
+            temporaryDirectoryPath: tmpCachesPath,
+            otaCachePaths: [OTAPath],
+            leftoverCachePaths: [
+                removeFilePrefix("\(getBundleDir(bundleID: "com.google.ios.youtube"))Documents/Carida_Files/"),
+                removeFilePrefix("\(getBundleDir(bundleID: "com.zhiliaoapp.musically"))/Documents/drafts/"),
+                removeFilePrefix("\(getBundleDir(bundleID: "com.atebits.Tweetie2"))/Caches/"),
+                removeFilePrefix("\(getBundleDir(bundleID: "com.spotify.client"))/Caches/"),
+            ]
+        )
+    }()
+}
+
+/// UserDefaults-backed storage for the custom paths list (the "savedPaths"
+/// key and its [String] format stay frozen).
+enum CustomPathsStore {
+    static let defaultsKey = "savedPaths"
+
+    static func load(from defaults: UserDefaults = .standard) -> [String] {
+        defaults.stringArray(forKey: defaultsKey) ?? []
+    }
+
+    static func save(_ paths: [String], to defaults: UserDefaults = .standard) {
+        defaults.set(paths, forKey: defaultsKey)
+    }
+}
 
 // credit to bomberfish
-public func getBundleDir(bundleID: String) -> URL {
+func getBundleDir(bundleID: String) -> URL {
     let fm = FileManager.default
     var returnedurl = URL(string: "none")
     var dirlist = [""]
 
     do {
         dirlist = try fm.contentsOfDirectory(atPath: "/var/mobile/Containers/Data/Application/")
-        // print(dirlist)
     } catch {
         return URL(fileURLWithPath: "Could not access/var/mobile/Containers/Data/Application/.\n\(error.localizedDescription)")
     }
 
     for dir in dirlist {
-        // print(dir)
         let mmpath = "/var/mobile/Containers/Data/Application/" + dir + "/.com.apple.mobile_container_manager.metadata.plist"
-        // print(mmpath)
         do {
             var mmDict: [String: Any]
             if fm.fileExists(atPath: mmpath) {
                 mmDict = try PropertyListSerialization.propertyList(from: Data(contentsOf: URL(fileURLWithPath: mmpath)), options: [], format: nil) as? [String: Any] ?? [:]
 
-                // print(mmDict as Any)
                 if mmDict["MCMMetadataIdentifier"] as! String == bundleID {
                     returnedurl = URL(fileURLWithPath: "/var/mobile/Containers/Data/Application/").appendingPathComponent(dir)
                 }
@@ -80,6 +117,7 @@ func removeFilePrefix(_ urlString: String) -> String {
     }
     return urlString
 }
+
 func calculateDirectorySizeAsync(url: URL, completion: @escaping (Double) -> Void) {
     DispatchQueue.global().async {
         let size = Double(directorySize(at: url))
@@ -91,28 +129,20 @@ func calculateDirectorySizeAsync(url: URL, completion: @escaping (Double) -> Voi
 
 func getSizeForGeneralCaches(completion: @escaping (Double) -> Void) {
     var globalCacheSize: Double = 0
-    
-    let paths = [
-        logCachesPath,
-        logmobileCachesPath,
-        tmpCachesPath,
-        phototmpCachePath,
-        logsCachesPath,
-        globalCachesPath,
-        mailmessdat,
-        mailattach,
-        deletedVideos,
-        deletedPhotos,
-        photoOther
-    ]
-    
+    let catalog = CleanerPaths.catalog
+    let paths = catalog.generalCachePaths + [catalog.temporaryDirectoryPath]
+
     var remainingPaths = paths.count
-    
+    guard remainingPaths > 0 else {
+        completion(0)
+        return
+    }
+
     for path in paths {
         calculateDirectorySizeAsync(url: URL(fileURLWithPath: path)) { size in
             globalCacheSize += size
             remainingPaths -= 1
-            
+
             if remainingPaths == 0 {
                 completion(globalCacheSize)
             }
@@ -121,10 +151,15 @@ func getSizeForGeneralCaches(completion: @escaping (Double) -> Void) {
 }
 
 func getSizeForSafariCaches(completion: @escaping (Double) -> Void) {
+    let paths = CleanerPaths.catalog.safariCachePaths
+    guard paths.count >= 2 else {
+        completion(0)
+        return
+    }
     var safariCacheSize: Double = 0
-    calculateDirectorySizeAsync(url: URL(fileURLWithPath: removeFilePrefix(safariCachePath))) { size in
+    calculateDirectorySizeAsync(url: URL(fileURLWithPath: paths[0])) { size in
         safariCacheSize += size
-        calculateDirectorySizeAsync(url: URL(fileURLWithPath: removeFilePrefix(safariImgCachePath))) { size in
+        calculateDirectorySizeAsync(url: URL(fileURLWithPath: paths[1])) { size in
             safariCacheSize += size
             completion(safariCacheSize)
         }
@@ -132,28 +167,29 @@ func getSizeForSafariCaches(completion: @escaping (Double) -> Void) {
 }
 
 func getSizeForOTA(completion: @escaping (Double) -> Void) {
-    calculateDirectorySizeAsync(url: URL(fileURLWithPath: OTAPath)) { size in
+    guard let path = CleanerPaths.catalog.otaCachePaths.first else {
+        completion(0)
+        return
+    }
+    calculateDirectorySizeAsync(url: URL(fileURLWithPath: path)) { size in
         completion(size)
     }
 }
 
 func getSizeForAppLeftover(completion: @escaping (Double) -> Void) {
     var leftOverCacheSize: Double = 0
-    
-    let paths = [
-        leftovYT,
-        leftovTikTok,
-        leftovTwitter,
-        leftovSpotify
-    ]
-    
+    let paths = CleanerPaths.catalog.leftoverCachePaths
     var remainingPaths = paths.count
-    
+    guard remainingPaths > 0 else {
+        completion(0)
+        return
+    }
+
     for path in paths {
         calculateDirectorySizeAsync(url: URL(fileURLWithPath: path)) { size in
             leftOverCacheSize += size
             remainingPaths -= 1
-            
+
             if remainingPaths == 0 {
                 completion(leftOverCacheSize)
             }
@@ -163,14 +199,18 @@ func getSizeForAppLeftover(completion: @escaping (Double) -> Void) {
 
 func getSizeForCustom(completion: @escaping (Double) -> Void) {
     var customPathSize: Double = 0
-    var paths: [String] = UserDefaults.standard.stringArray(forKey: "savedPaths") ?? []
+    let paths = CustomPathsStore.load()
     var remainingPaths = paths.count
-    
+    guard remainingPaths > 0 else {
+        completion(0)
+        return
+    }
+
     for path in paths {
         calculateDirectorySizeAsync(url: URL(fileURLWithPath: path)) { size in
             customPathSize += size
             remainingPaths -= 1
-            
+
             if remainingPaths == 0 {
                 completion(customPathSize)
             }
@@ -186,8 +226,9 @@ func draftWarning(isEnabled: Bool = false)-> String {
         return ""
     }
 }
+
 func customTest(isEnabled: Bool = false)-> String {
-    var paths: [String] = UserDefaults.standard.stringArray(forKey: "savedPaths") ?? []
+    let paths = CustomPathsStore.load()
     if !paths.isEmpty{
         return "\nCustom Paths: Enabled"
     }

@@ -4,10 +4,11 @@
 // Created by Constantin Clerc on 10/12/2023.
 
 import SwiftUI
+import AndromedaCore
 
 struct CleanerView: View {
     @EnvironmentObject private var appSettings: SettingsStore
-    @State private var customPaths: [String] = UserDefaults.standard.stringArray(forKey: "savedPaths") ?? []
+    @State private var customPaths: [String] = CustomPathsStore.load()
     // View Settings
     @State var defaultView: Bool = true
     @State var progressView: Bool = false
@@ -16,7 +17,7 @@ struct CleanerView: View {
     @State var customPathSheet: Bool = false
     @State var needHelpWithMyNotifs: Bool = false
     @State var storageAnalyzerSheet: Bool = false
-    @State var shouldIGetSizes = SettingsSnapshot.current().getSizes
+    private var shouldIGetSizes: Bool { appSettings.getSizes }
     
     // User Selection
     @State var safari = false
@@ -295,8 +296,18 @@ struct CleanerView: View {
         }
     }
     func performCleanup() {
-        cleanProcess(lowSize: isLowSize, safari: safari, appCaches: appCaches, otaCaches: otaCaches, leftOverCaches:
-                        leftoverCaches, custompathselect: custompathselect) { progressHandler in
+        let selection = CleanerSelection(
+            safari: safari,
+            appCaches: appCaches,
+            otaCaches: otaCaches,
+            leftoverCaches: leftoverCaches,
+            customPaths: custompathselect
+        )
+        CleanerService.clean(
+            selection: selection,
+            lowSize: isLowSize,
+            includeTemporaryDirectory: appSettings.tmpClean
+        ) { progressHandler in
             progressAmount = progressHandler
             if (progressAmount >= 0.9) {
                 withAnimation {

@@ -6,132 +6,54 @@
 //
 
 import Foundation
+import AndromedaCore
 
-func cleanProcess(lowSize: Bool = false, safari: Bool, appCaches: Bool, otaCaches: Bool, leftOverCaches: Bool, custompathselect: Bool, progressHandler: @escaping (Double) -> Void) {
-    print("in the func")
-    let settingsSnapshot = SettingsSnapshot.current()
-    var safariCleanedUp = false
-    var appCleanedUp = false
-    var otaCleanedUp = false
-    var leftCleanedUp = false
-    var customCleanedUp = false
-    var RHResult = ""
-    print(safari, appCaches, otaCaches)
-    
-    DispatchQueue.global().async {
-        func updateProgress(currentStep: Double) {
-            progressHandler(currentStep)
-            miniimpactVibrate()
-        }
-        if lowSize {
-            usleep(500000)
-        }
-        if safari, !safariCleanedUp {
-            print("safari")
-            RHResult = deleteContentsOfDirectory(atPath: removeFilePrefix(safariCachePath))
-            if RHResult != "0" {
-                updateProgress(currentStep: -99)
-                return
-            }
-            updateProgress(currentStep: 0.1)
-            
-            RHResult = deleteContentsOfDirectory(atPath: removeFilePrefix(safariImgCachePath))
-            if RHResult != "0" {
-                updateProgress(currentStep: -99)
-                return
-            } else {
-                safariCleanedUp = true
-                updateProgress(currentStep: 0.1)
-            }
-        } else {
-            updateProgress(currentStep: 0.2)
-        }
-        
-        if appCaches, !appCleanedUp {
-            print("appcaches")
-            var paths = [
-                logCachesPath,
-                logmobileCachesPath,
-                phototmpCachePath,
-                logsCachesPath,
-                globalCachesPath,
-                mailmessdat,
-                mailattach,
-                deletedVideos,
-                deletedPhotos,
-                photoOther
-            ]
-            if settingsSnapshot.tmpClean {
-                paths.append(tmpCachesPath)
-            }
-            
-            for path in paths {
-                RHResult = deleteContentsOfDirectory(atPath: path)
-                if RHResult != "0" {
-                    updateProgress(currentStep: -99)
-                    return
-                } else {
-                    updateProgress(currentStep: 0.3)
-                }
-            }
-            appCleanedUp = true
-            updateProgress(currentStep: 0.4)
-        } else {
-            updateProgress(currentStep: 0.5)
-        }
-        
-        if otaCaches, !otaCleanedUp {
-            print("otacaches")
-            RHResult = deleteContentsOfDirectory(atPath: OTAPath)
-            if RHResult != "0" {
-                updateProgress(currentStep: -99)
-                return
-            } else {
-                updateProgress(currentStep: 0.6)
-            }
-            otaCleanedUp = true
-            updateProgress(currentStep: 0.6)
-        } else {
-            updateProgress(currentStep: 0.6)
-        }
-        if custompathselect, !customCleanedUp {
-            print("custom")
-            var paths: [String] = UserDefaults.standard.stringArray(forKey: "savedPaths") ?? []
-            for path in paths {
-                RHResult = deleteContentsOfDirectory(atPath: path)
-                if RHResult != "0" {
-                    updateProgress(currentStep: -99)
-                    return
-                } else {
-                    updateProgress(currentStep: 0.7)
-                }
-            }
-            customCleanedUp = true
-            updateProgress(currentStep: 0.7)
-        } else {
-            updateProgress(currentStep: 0.8)
-        }
-        if leftOverCaches, !leftCleanedUp {
-            let paths = [leftovYT, leftovTikTok, leftovTwitter, leftovSpotify]
-            print("leftOv")
-            for path in paths {
-                RHResult = deleteContentsOfDirectory(atPath: removeFilePrefix(path))
-                if RHResult != "0" {
-                    progressHandler(-99)
-                    return
-                } else {
-                    updateProgress(currentStep: 0.8)
-                }
-            }
-            leftCleanedUp = true
-            updateProgress(currentStep: 0.9)
-        }
-        else {
-            updateProgress(currentStep: 0.9)
-        }
+/// RootHelper-backed directory remover for the Cleaner.
+struct DaemonCleanerFileRemover: CleanerFileRemoving {
+    func removeContents(ofPath path: String) -> Bool {
+        let client = DaemonClient.shared
+        let url = URL(fileURLWithPath: path)
+        client.setPermission(url: url)
+        let removeResult = client.removeItem(at: url)
+        client.createDirectory(at: url)
+        // Set permissions again, otherwise mobile-registered paths stop working.
+        client.setPermission(url: url)
+        return removeResult.exitCode == 0
     }
 }
 
+enum CleanerService {
+    /// Collects the deletion plan for the selected categories and executes it
+    /// on a background queue. Settings (safe-clean / tmp directory), custom
+    /// paths, path catalog and remover are all injected by the caller.
+    static func clean(
+        selection: CleanerSelection,
+        lowSize: Bool,
+        includeTemporaryDirectory: Bool,
+        customPaths: [String]? = nil,
+        catalog: CleanerPathCatalog? = nil,
+        remover: CleanerFileRemoving = DaemonCleanerFileRemover(),
+        progressHandler: @escaping (Double) -> Void
+    ) {
+        DispatchQueue.global().async {
+            if lowSize {
+                usleep(500000)
+            }
+            let resolvedCatalog = catalog ?? CleanerPaths.catalog
+            let resolvedCustomPaths = customPaths ?? CustomPathsStore.load()
+            let plan = CleanerPathCollector.collectPlan(
+                selection: selection,
+                includeTemporaryDirectory: includeTemporaryDirectory,
+                catalog: resolvedCatalog,
+                customPaths: resolvedCustomPaths
+            )
+            _ = CleanerDeletionService().run(plan: plan, remover: remover) { step in
+                progressHandler(step)
+                miniimpactVibrate()
+            }
+        }
+    }
+}
 
 // Adapted from https://stackoverflow.com/a/59425817
 func directorySize(at url: URL) -> Int64 {
@@ -160,7 +82,7 @@ func directorySize(at url: URL) -> Int64 {
                 totalSize += directorySize(at: item)
             } else {
                 DaemonClient.shared.setPermission(url: item)
-                
+
                 if let fileSize = (try? fileManager.attributesOfItem(atPath: item.path)[.size]) as? Int64 {
                     totalSize += fileSize
                 }
@@ -171,21 +93,4 @@ func directorySize(at url: URL) -> Int64 {
     }
 
     return totalSize
-}
-
-
-
-func deleteContentsOfDirectory(atPath path: String) -> String {
-        let client = DaemonClient.shared
-        let permissionResult = client.setPermission(url: URL(fileURLWithPath: path))
-        print(permissionResult)
-        let removeResult = client.removeItem(at: URL(fileURLWithPath: path))
-        let directoryResult = client.createDirectory(at: URL(fileURLWithPath: path))
-        print(removeResult)
-        print(directoryResult)
-    // set perms again else things won't work properly for mobile registered paths
-        let finalPermissionResult = client.setPermission(url: URL(fileURLWithPath: path))
-        print(finalPermissionResult)
-        print("Contents of directory \(path) deleted")
-        return("\(removeResult.exitCode)")
 }
