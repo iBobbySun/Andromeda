@@ -179,7 +179,7 @@ struct AppProfilesView: View {
             Section {
                 Button(action: {
                     manager.clearActive()
-                    LocSimManager.stopLocSim()
+                    SimulationService.stop()
                     AlertKitAPI.present(title: String(localized: "All Stopped"), icon: .done, style: .iOS17AppleMusic, haptic: .success)
                 }) {
                     HStack {

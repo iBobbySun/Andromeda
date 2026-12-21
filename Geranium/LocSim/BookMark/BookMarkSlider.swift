@@ -34,7 +34,7 @@ struct BookMarkSlider: View {
                         close()
                         lat = bookmark.lat
                         long = bookmark.long
-                        LocSimManager.startLocSim(location: CLLocation(coordinate: CLLocationCoordinate2D(latitude: bookmark.lat, longitude: bookmark.long), altitude: 0, horizontalAccuracy: 5, verticalAccuracy: 5, timestamp: Date()))
+                        SimulationService.start(location: CLLocation(coordinate: CLLocationCoordinate2D(latitude: bookmark.lat, longitude: bookmark.long), altitude: 0, horizontalAccuracy: 5, verticalAccuracy: 5, timestamp: Date()))
                         AlertKitAPI.present(
                             title: String(localized: "Started!"),
                             icon: .done,
