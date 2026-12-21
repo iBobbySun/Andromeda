@@ -2,8 +2,8 @@
 //  ScheduledLocation.swift
 //  Andromeda
 //
-//  Scheduled location tasks executed by a launchd daemon, so they keep
-//  firing while the app is suspended or has been swiped away.
+//  Scheduled location and route tasks executed by a launchd daemon, so they
+//  keep firing while the app is suspended or has been swiped away.
 //
 
 import Foundation
@@ -30,6 +30,7 @@ enum ScheduleRepeatRule: String, Codable, CaseIterable, Identifiable {
 
 enum ScheduledAction: String, Codable, CaseIterable, Identifiable {
     case setLocation
+    case simulateRoute
     case stopSimulation
 
     var id: String { rawValue }
@@ -37,6 +38,7 @@ enum ScheduledAction: String, Codable, CaseIterable, Identifiable {
     var localizedTitle: String {
         switch self {
         case .setLocation: return String(localized: "Set Location")
+        case .simulateRoute: return String(localized: "Scheduled Route")
         case .stopSimulation: return String(localized: "Stop Simulation")
         }
     }
@@ -61,8 +63,206 @@ struct ScheduledLocation: Codable, Identifiable, Equatable {
     var createdAt: Date = Date()
     var updatedAt: Date = Date()
 
+    // Scheduled route fields (stored strictly in WGS-84).
+    var routeStartName: String? = nil
+    var routeStartLat: Double? = nil
+    var routeStartLon: Double? = nil
+    var routeEndName: String? = nil
+    var routeEndLat: Double? = nil
+    var routeEndLon: Double? = nil
+    var routeTravelMode: String? = nil
+    var routeSpeedMultiplier: Double? = nil
+    var routeDistance: Double? = nil
+    var routeDuration: TimeInterval? = nil
+    var stopOnArrival: Bool = false
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, action, latitude, longitude, altitude
+        case repeatRule, hour, minute, weekdays, oneOffDate
+        case isEnabled, createdAt, updatedAt
+        case routeStartName, routeStartLat, routeStartLon
+        case routeEndName, routeEndLat, routeEndLon
+        case routeTravelMode, routeSpeedMultiplier
+        case routeDistance, routeDuration, stopOnArrival
+    }
+
+    init(
+        id: UUID = UUID(),
+        name: String,
+        action: ScheduledAction = .setLocation,
+        latitude: Double = 0,
+        longitude: Double = 0,
+        altitude: Double = 0,
+        repeatRule: ScheduleRepeatRule = .daily,
+        hour: Int = 8,
+        minute: Int = 0,
+        weekdays: [Int] = [2, 3, 4, 5, 6],
+        oneOffDate: Date? = nil,
+        isEnabled: Bool = true,
+        createdAt: Date = Date(),
+        updatedAt: Date = Date(),
+        routeStartName: String? = nil,
+        routeStartLat: Double? = nil,
+        routeStartLon: Double? = nil,
+        routeEndName: String? = nil,
+        routeEndLat: Double? = nil,
+        routeEndLon: Double? = nil,
+        routeTravelMode: String? = nil,
+        routeSpeedMultiplier: Double? = nil,
+        routeDistance: Double? = nil,
+        routeDuration: TimeInterval? = nil,
+        stopOnArrival: Bool = false
+    ) {
+        self.id = id
+        self.name = name
+        self.action = action
+        self.latitude = latitude
+        self.longitude = longitude
+        self.altitude = altitude
+        self.repeatRule = repeatRule
+        self.hour = hour
+        self.minute = minute
+        self.weekdays = weekdays
+        self.oneOffDate = oneOffDate
+        self.isEnabled = isEnabled
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
+        self.routeStartName = routeStartName
+        self.routeStartLat = routeStartLat
+        self.routeStartLon = routeStartLon
+        self.routeEndName = routeEndName
+        self.routeEndLat = routeEndLat
+        self.routeEndLon = routeEndLon
+        self.routeTravelMode = routeTravelMode
+        self.routeSpeedMultiplier = routeSpeedMultiplier
+        self.routeDistance = routeDistance
+        self.routeDuration = routeDuration
+        self.stopOnArrival = stopOnArrival
+    }
+
+    /// Custom decoder keeps backwards compatibility with legacy `scheduled_locations.json`
+    /// entries written before scheduled route fields existed.
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
+        name = try container.decode(String.self, forKey: .name)
+        action = try container.decodeIfPresent(ScheduledAction.self, forKey: .action) ?? .setLocation
+        latitude = try container.decodeIfPresent(Double.self, forKey: .latitude) ?? 0
+        longitude = try container.decodeIfPresent(Double.self, forKey: .longitude) ?? 0
+        altitude = try container.decodeIfPresent(Double.self, forKey: .altitude) ?? 0
+        repeatRule = try container.decodeIfPresent(ScheduleRepeatRule.self, forKey: .repeatRule) ?? .daily
+        hour = try container.decodeIfPresent(Int.self, forKey: .hour) ?? 8
+        minute = try container.decodeIfPresent(Int.self, forKey: .minute) ?? 0
+        weekdays = try container.decodeIfPresent([Int].self, forKey: .weekdays) ?? [2, 3, 4, 5, 6]
+        oneOffDate = try container.decodeIfPresent(Date.self, forKey: .oneOffDate)
+        isEnabled = try container.decodeIfPresent(Bool.self, forKey: .isEnabled) ?? true
+        createdAt = try container.decodeIfPresent(Date.self, forKey: .createdAt) ?? Date()
+        updatedAt = try container.decodeIfPresent(Date.self, forKey: .updatedAt) ?? Date()
+
+        routeStartName = try container.decodeIfPresent(String.self, forKey: .routeStartName)
+        routeStartLat = try container.decodeIfPresent(Double.self, forKey: .routeStartLat)
+        routeStartLon = try container.decodeIfPresent(Double.self, forKey: .routeStartLon)
+        routeEndName = try container.decodeIfPresent(String.self, forKey: .routeEndName)
+        routeEndLat = try container.decodeIfPresent(Double.self, forKey: .routeEndLat)
+        routeEndLon = try container.decodeIfPresent(Double.self, forKey: .routeEndLon)
+        routeTravelMode = try container.decodeIfPresent(String.self, forKey: .routeTravelMode)
+        routeSpeedMultiplier = try container.decodeIfPresent(Double.self, forKey: .routeSpeedMultiplier)
+        routeDistance = try container.decodeIfPresent(Double.self, forKey: .routeDistance)
+        routeDuration = try container.decodeIfPresent(TimeInterval.self, forKey: .routeDuration)
+        stopOnArrival = try container.decodeIfPresent(Bool.self, forKey: .stopOnArrival) ?? false
+    }
+
     var coordinate: CLLocationCoordinate2D {
         CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
+    }
+
+    var resolvedTravelMode: TravelMode {
+        routeTravelMode.flatMap(TravelMode.init(rawValue:)) ?? .driving
+    }
+
+    var resolvedSpeedMultiplier: Double {
+        min(max(routeSpeedMultiplier ?? 1.0, 0.1), 10.0)
+    }
+
+    var effectiveSpeedMps: Double {
+        max(resolvedTravelMode.speed * resolvedSpeedMultiplier, 0.1)
+    }
+
+    var effectiveDurationSeconds: TimeInterval {
+        guard action == .simulateRoute else { return 0 }
+        let fallback = (routeDistance ?? 0) / effectiveSpeedMps
+        return max(routeDuration ?? fallback, 1.0)
+    }
+
+    var routeRelativeFilePath: String {
+        "scheduled_routes/\(id.uuidString).json"
+    }
+
+    var routeSummaryText: String {
+        let start = (routeStartName?.isEmpty == false ? routeStartName : nil) ?? String(localized: "Start")
+        let end = (routeEndName?.isEmpty == false ? routeEndName : nil) ?? String(localized: "Destination")
+        return "\(start) → \(end)"
+    }
+
+    var formattedRouteDistance: String {
+        Self.formatDistance(routeDistance ?? 0)
+    }
+
+    var formattedRouteDuration: String {
+        Self.formatDuration(effectiveDurationSeconds)
+    }
+
+    static func formatDistance(_ meters: Double) -> String {
+        if meters >= 1000 {
+            return String(format: "%.1f km", meters / 1000.0)
+        }
+        return String(format: "%.0f m", meters)
+    }
+
+    static func formatDuration(_ seconds: TimeInterval) -> String {
+        let clamped = max(Int(seconds.rounded()), 1)
+        let hours = clamped / 3600
+        let minutes = (clamped % 3600) / 60
+        let secs = clamped % 60
+        if hours > 0 {
+            if minutes > 0 {
+                return String(format: String(localized: "%lldh %lldm"), hours, minutes)
+            }
+            return String(format: String(localized: "%lldh"), hours)
+        }
+        if minutes > 0 {
+            return String(format: String(localized: "%lld min"), minutes)
+        }
+        return String(format: String(localized: "%lld s"), secs)
+    }
+
+    func arrivalTimeText(calendar: Calendar = .current) -> String? {
+        guard action == .simulateRoute else { return nil }
+        let start: Date
+        if repeatRule == .once, let date = oneOffDate {
+            start = date
+        } else {
+            start = calendar.date(bySettingHour: hour, minute: minute, second: 0, of: Date()) ?? Date()
+        }
+        let end = start.addingTimeInterval(effectiveDurationSeconds)
+        let endComps = calendar.dateComponents([.hour, .minute], from: end)
+        let endText = String(format: "%02d:%02d", endComps.hour ?? 0, endComps.minute ?? 0)
+        let dayDiff = calendar.dateComponents(
+            [.day],
+            from: calendar.startOfDay(for: start),
+            to: calendar.startOfDay(for: end)
+        ).day ?? 0
+        if dayDiff > 0 {
+            return String(format: String(localized: "%@ (+%lldd)"), endText, dayDiff)
+        }
+        return endText
+    }
+
+    var timeRangeText: String {
+        guard action == .simulateRoute, let arrival = arrivalTimeText() else {
+            return timeText
+        }
+        return "\(timeText) → \(arrival)"
     }
 }
 
@@ -157,17 +357,25 @@ extension ScheduledLocation {
     }
 
     var repeatDescription: String {
+        let window = timeRangeText
         switch repeatRule {
         case .once:
             guard let date = oneOffDate else { return String(localized: "Once") }
+            if action == .simulateRoute, let arrival = arrivalTimeText() {
+                return String(
+                    format: String(localized: "Once: %@ → %@"),
+                    ScheduledLocation.dateTimeFormatter.string(from: date),
+                    arrival
+                )
+            }
             return String(
                 format: String(localized: "Once: %@"),
                 ScheduledLocation.dateTimeFormatter.string(from: date)
             )
         case .daily:
-            return String(format: String(localized: "Daily at %@"), timeText)
+            return String(format: String(localized: "Daily at %@"), window)
         case .weekly:
-            return String(format: String(localized: "Weekly: %@ at %@"), weekdayText, timeText)
+            return String(format: String(localized: "Weekly: %@ at %@"), weekdayText, window)
         }
     }
 
@@ -190,6 +398,331 @@ extension ScheduledLocation {
     }()
 }
 
+// MARK: - Conflict Detection
+
+struct ScheduleConflict: Identifiable, Equatable {
+    let id: UUID
+    let conflictingTask: ScheduledLocation
+    let summary: String
+}
+
+enum ScheduleConflictDetector {
+    private static let daySeconds: Double = 86_400
+    private static let weekSeconds: Double = 7 * 86_400
+
+    static func conflicts(
+        for candidate: ScheduledLocation,
+        against existing: [ScheduledLocation],
+        calendar: Calendar = .current
+    ) -> [ScheduleConflict] {
+        guard candidate.isEnabled else { return [] }
+        if candidate.repeatRule == .weekly && candidate.weekdays.isEmpty { return [] }
+        if candidate.repeatRule == .once && candidate.oneOffDate == nil { return [] }
+
+        var results: [ScheduleConflict] = []
+        for other in existing where other.id != candidate.id && other.isEnabled {
+            if other.repeatRule == .weekly && other.weekdays.isEmpty { continue }
+            if other.repeatRule == .once && other.oneOffDate == nil { continue }
+
+            if tasksOverlap(candidate, other, calendar: calendar) {
+                let summary = String(
+                    format: String(localized: "%@ (%@)"),
+                    other.name,
+                    other.repeatDescription
+                )
+                results.append(ScheduleConflict(id: other.id, conflictingTask: other, summary: summary))
+            }
+        }
+        return results
+    }
+
+    static func hasConflict(
+        task: ScheduledLocation,
+        in allTasks: [ScheduledLocation],
+        calendar: Calendar = .current
+    ) -> Bool {
+        return !conflicts(for: task, against: allTasks, calendar: calendar).isEmpty
+    }
+
+    /// Finds the next conflict-free start time strictly after the conflicting task's end.
+    static func suggestedNextStart(
+        for candidate: ScheduledLocation,
+        against existing: [ScheduledLocation],
+        calendar: Calendar = .current
+    ) -> (hour: Int, minute: Int, oneOffDate: Date?)? {
+        guard candidate.isEnabled else {
+            return (candidate.hour, candidate.minute, candidate.oneOffDate)
+        }
+
+        if candidate.repeatRule == .once {
+            guard let initialDate = candidate.oneOffDate else { return nil }
+            let initialMinute = floorToMinute(initialDate, calendar: calendar)
+            let limit = initialMinute.addingTimeInterval(weekSeconds)
+            var probe = candidate
+            var currentDate = initialMinute
+
+            var steps = 0
+            while currentDate <= limit && steps < 10_080 {
+                probe.oneOffDate = currentDate
+                let comps = calendar.dateComponents([.hour, .minute], from: currentDate)
+                probe.hour = comps.hour ?? probe.hour
+                probe.minute = comps.minute ?? probe.minute
+
+                let found = conflicts(for: probe, against: existing, calendar: calendar)
+                if found.isEmpty {
+                    return (probe.hour, probe.minute, currentDate)
+                }
+
+                if let maxEnd = latestConflictingEnd(for: probe, conflicts: found, calendar: calendar) {
+                    let next = ceilToNextMinute(after: maxEnd, calendar: calendar)
+                    currentDate = next > currentDate ? next : currentDate.addingTimeInterval(60)
+                } else {
+                    currentDate = currentDate.addingTimeInterval(60)
+                }
+                steps += 1
+            }
+            return nil
+        }
+
+        // Recurring (.daily / .weekly)
+        let startMinute = ((candidate.hour * 60 + candidate.minute) % 1440 + 1440) % 1440
+        var minuteOfDay = startMinute
+        var visited = Set<Int>()
+        var probe = candidate
+
+        while !visited.contains(minuteOfDay) && visited.count < 1440 {
+            visited.insert(minuteOfDay)
+            probe.hour = minuteOfDay / 60
+            probe.minute = minuteOfDay % 60
+
+            let found = conflicts(for: probe, against: existing, calendar: calendar)
+            if found.isEmpty {
+                return (probe.hour, probe.minute, nil)
+            }
+
+            if let jumpMinutes = suggestedRecurringJumpMinutes(for: probe, conflicts: found, calendar: calendar),
+               jumpMinutes > 0 {
+                minuteOfDay = (minuteOfDay + jumpMinutes) % 1440
+            } else {
+                minuteOfDay = (minuteOfDay + 1) % 1440
+            }
+        }
+        return nil
+    }
+
+    // MARK: - Overlap internals
+
+    private static func tasksOverlap(
+        _ a: ScheduledLocation,
+        _ b: ScheduledLocation,
+        calendar: Calendar
+    ) -> Bool {
+        switch (a.repeatRule, b.repeatRule) {
+        case (.once, .once):
+            guard let dateA = a.oneOffDate, let dateB = b.oneOffDate else { return false }
+            let startA = normalizedOneOffStart(dateA, calendar: calendar)
+            let startB = normalizedOneOffStart(dateB, calendar: calendar)
+            return intervalsOverlap(
+                startA, startA.addingTimeInterval(a.effectiveDurationSeconds),
+                startB, startB.addingTimeInterval(b.effectiveDurationSeconds)
+            )
+
+        case (.once, _):
+            return oneOffOverlapsRecurring(oneOff: a, recurring: b, calendar: calendar)
+
+        case (_, .once):
+            return oneOffOverlapsRecurring(oneOff: b, recurring: a, calendar: calendar)
+
+        default:
+            return recurringOverlapsRecurring(a, b)
+        }
+    }
+
+    private static func intervalsOverlap(
+        _ s1: TimeInterval, _ e1: TimeInterval,
+        _ s2: TimeInterval, _ e2: TimeInterval
+    ) -> Bool {
+        return s1 <= e2 && s2 <= e1
+    }
+
+    private static func intervalsOverlap(
+        _ s1: Date, _ e1: Date,
+        _ s2: Date, _ e2: Date
+    ) -> Bool {
+        return s1 <= e2 && s2 <= e1
+    }
+
+    private static func normalizedOneOffStart(_ date: Date, calendar: Calendar) -> Date {
+        let comps = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: date)
+        return calendar.date(from: comps) ?? date
+    }
+
+    private static func weeklyActiveDays(for task: ScheduledLocation) -> [Int] {
+        switch task.repeatRule {
+        case .daily: return Array(1...7)
+        case .weekly: return Array(Set(task.weekdays.filter { (1...7).contains($0) })).sorted()
+        case .once: return []
+        }
+    }
+
+    private static func recurringIntervalsInWeek(for task: ScheduledLocation) -> [(start: TimeInterval, end: TimeInterval)] {
+        let days = weeklyActiveDays(for: task)
+        let duration = task.effectiveDurationSeconds
+        let baseSeconds = Double(task.hour * 3600 + task.minute * 60)
+        return days.map { weekday in
+            let start = Double(weekday - 1) * daySeconds + baseSeconds
+            return (start, start + duration)
+        }
+    }
+
+    private static func recurringOverlapsRecurring(
+        _ a: ScheduledLocation,
+        _ b: ScheduledLocation
+    ) -> Bool {
+        let intervalsA = recurringIntervalsInWeek(for: a)
+        let intervalsB = recurringIntervalsInWeek(for: b)
+        let shifts: [TimeInterval] = [-weekSeconds, 0, weekSeconds]
+
+        for ia in intervalsA {
+            for ib in intervalsB {
+                for shift in shifts {
+                    if intervalsOverlap(ia.start, ia.end, ib.start + shift, ib.end + shift) {
+                        return true
+                    }
+                }
+            }
+        }
+        return false
+    }
+
+    private static func oneOffOverlapsRecurring(
+        oneOff: ScheduledLocation,
+        recurring: ScheduledLocation,
+        calendar: Calendar
+    ) -> Bool {
+        guard let rawDate = oneOff.oneOffDate else { return false }
+        let startOnce = normalizedOneOffStart(rawDate, calendar: calendar)
+        let endOnce = startOnce.addingTimeInterval(oneOff.effectiveDurationSeconds)
+        let days = Set(weeklyActiveDays(for: recurring))
+        guard !days.isEmpty else { return false }
+
+        let extraDays = Int(ceil(oneOff.effectiveDurationSeconds / daySeconds)) + 1
+        for offset in -1...extraDays {
+            guard let day = calendar.date(byAdding: .day, value: offset, to: startOnce) else { continue }
+            var comps = calendar.dateComponents([.year, .month, .day, .weekday], from: day)
+            guard let weekday = comps.weekday, days.contains(weekday) else { continue }
+            comps.hour = recurring.hour
+            comps.minute = recurring.minute
+            comps.second = 0
+            guard let recStart = calendar.date(from: comps) else { continue }
+            let recEnd = recStart.addingTimeInterval(recurring.effectiveDurationSeconds)
+            if intervalsOverlap(startOnce, endOnce, recStart, recEnd) {
+                return true
+            }
+        }
+        return false
+    }
+
+    private static func latestConflictingEnd(
+        for probe: ScheduledLocation,
+        conflicts: [ScheduleConflict],
+        calendar: Calendar
+    ) -> Date? {
+        guard let rawDate = probe.oneOffDate else { return nil }
+        let startOnce = normalizedOneOffStart(rawDate, calendar: calendar)
+        let endOnce = startOnce.addingTimeInterval(probe.effectiveDurationSeconds)
+        var maxEnd: Date? = nil
+
+        for conflict in conflicts {
+            let other = conflict.conflictingTask
+            if other.repeatRule == .once, let otherDate = other.oneOffDate {
+                let s = normalizedOneOffStart(otherDate, calendar: calendar)
+                let e = s.addingTimeInterval(other.effectiveDurationSeconds)
+                if intervalsOverlap(startOnce, endOnce, s, e) {
+                    if maxEnd == nil || e > maxEnd! { maxEnd = e }
+                }
+            } else {
+                let days = Set(weeklyActiveDays(for: other))
+                let extraDays = Int(ceil(probe.effectiveDurationSeconds / daySeconds)) + 1
+                for offset in -1...extraDays {
+                    guard let day = calendar.date(byAdding: .day, value: offset, to: startOnce) else { continue }
+                    var comps = calendar.dateComponents([.year, .month, .day, .weekday], from: day)
+                    guard let weekday = comps.weekday, days.contains(weekday) else { continue }
+                    comps.hour = other.hour
+                    comps.minute = other.minute
+                    comps.second = 0
+                    guard let recStart = calendar.date(from: comps) else { continue }
+                    let recEnd = recStart.addingTimeInterval(other.effectiveDurationSeconds)
+                    if intervalsOverlap(startOnce, endOnce, recStart, recEnd) {
+                        if maxEnd == nil || recEnd > maxEnd! { maxEnd = recEnd }
+                    }
+                }
+            }
+        }
+        return maxEnd
+    }
+
+    private static func suggestedRecurringJumpMinutes(
+        for probe: ScheduledLocation,
+        conflicts: [ScheduleConflict],
+        calendar: Calendar
+    ) -> Int? {
+        let probeIntervals = recurringIntervalsInWeek(for: probe)
+        var maxJumpSeconds: TimeInterval = 0
+
+        for conflict in conflicts {
+            let other = conflict.conflictingTask
+            if other.repeatRule == .once, let otherDate = other.oneOffDate {
+                let s = normalizedOneOffStart(otherDate, calendar: calendar)
+                let e = s.addingTimeInterval(other.effectiveDurationSeconds)
+                let days = Set(weeklyActiveDays(for: probe))
+                let extraDays = Int(ceil(other.effectiveDurationSeconds / daySeconds)) + 1
+                for offset in -1...extraDays {
+                    guard let day = calendar.date(byAdding: .day, value: offset, to: s) else { continue }
+                    var comps = calendar.dateComponents([.year, .month, .day, .weekday], from: day)
+                    guard let weekday = comps.weekday, days.contains(weekday) else { continue }
+                    comps.hour = probe.hour
+                    comps.minute = probe.minute
+                    comps.second = 0
+                    guard let ps = calendar.date(from: comps) else { continue }
+                    let pe = ps.addingTimeInterval(probe.effectiveDurationSeconds)
+                    if intervalsOverlap(ps, pe, s, e) {
+                        let jump = e.timeIntervalSince(ps)
+                        if jump > maxJumpSeconds { maxJumpSeconds = jump }
+                    }
+                }
+            } else {
+                let otherIntervals = recurringIntervalsInWeek(for: other)
+                let shifts: [TimeInterval] = [-weekSeconds, 0, weekSeconds]
+                for ia in probeIntervals {
+                    for ib in otherIntervals {
+                        for shift in shifts {
+                            let sb = ib.start + shift
+                            let eb = ib.end + shift
+                            if intervalsOverlap(ia.start, ia.end, sb, eb) {
+                                let jump = eb - ia.start
+                                if jump > maxJumpSeconds { maxJumpSeconds = jump }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        guard maxJumpSeconds >= 0 else { return nil }
+        return Int(floor(maxJumpSeconds / 60.0)) + 1
+    }
+
+    private static func floorToMinute(_ date: Date, calendar: Calendar) -> Date {
+        let comps = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: date)
+        return calendar.date(from: comps) ?? date
+    }
+
+    private static func ceilToNextMinute(after date: Date, calendar: Calendar) -> Date {
+        let floored = floorToMinute(date, calendar: calendar)
+        return floored.addingTimeInterval(60)
+    }
+}
+
 // MARK: - Daemon payload
 
 /// Wire format understood by `GeraniumRootHelper schedulefire`.
@@ -209,10 +742,21 @@ struct DaemonSchedulePayload: Codable {
     let month: Int?
     let day: Int?
 
+    // Scheduled route fields (present only when action == "simulateRoute").
+    let routeFile: String?
+    let routeSpeedMps: Double?
+    let routeDuration: Double?
+    let routeTravelMode: String?
+    let routeStartName: String?
+    let routeEndName: String?
+    let stopOnArrival: Bool?
+
     enum CodingKeys: String, CodingKey {
         case id, name, enabled, action, latitude, longitude, altitude
         case repeatRule = "repeat"
         case hour, minute, weekdays, year, month, day
+        case routeFile, routeSpeedMps, routeDuration, routeTravelMode
+        case routeStartName, routeEndName, stopOnArrival
     }
 
     init(task: ScheduledLocation, calendar: Calendar) {
@@ -237,6 +781,24 @@ struct DaemonSchedulePayload: Codable {
             month = nil
             day = nil
         }
+
+        if task.action == .simulateRoute {
+            routeFile = task.routeRelativeFilePath
+            routeSpeedMps = task.effectiveSpeedMps
+            routeDuration = task.effectiveDurationSeconds
+            routeTravelMode = task.resolvedTravelMode.rawValue
+            routeStartName = task.routeStartName
+            routeEndName = task.routeEndName
+            stopOnArrival = task.stopOnArrival
+        } else {
+            routeFile = nil
+            routeSpeedMps = nil
+            routeDuration = nil
+            routeTravelMode = nil
+            routeStartName = nil
+            routeEndName = nil
+            stopOnArrival = nil
+        }
     }
 }
 
@@ -246,6 +808,8 @@ final class ScheduledLocationManager: ObservableObject {
     static let shared = ScheduledLocationManager()
 
     static let daemonLabel = "com.son3ra1n.andromeda.scheduler"
+    static let requiredDaemonProtocolVersion = 2
+
     /// The App Group container is the one filesystem location shared by the
     /// app sandbox and the launchd daemon (important on RootHide, where the
     /// jailbreak and app filesystem views differ).
@@ -262,6 +826,20 @@ final class ScheduledLocationManager: ObservableObject {
     static var heartbeatPath: String { daemonDirectory + "/app-heartbeat" }
     static var daemonLogPath: String { daemonDirectory + "/daemon.log" }
     static var daemonHeartbeatPath: String { daemonDirectory + "/daemon-heartbeat.json" }
+    static var routesDirectory: String { daemonDirectory + "/scheduled_routes" }
+    static var stopRouteSignalPath: String { daemonDirectory + "/stop-route-signal" }
+
+    struct ActiveDaemonRoute: Equatable {
+        let taskID: String
+        let taskName: String
+        let startName: String
+        let endName: String
+        let startedAt: Date?
+        let estimatedEndAt: Date?
+        let progress: Double
+        let currentLatitude: Double?
+        let currentLongitude: Double?
+    }
 
     struct DaemonStatus {
         var lastRunAt: Date?
@@ -269,6 +847,7 @@ final class ScheduledLocationManager: ObservableObject {
         var lastTaskName: String?
         var lastResult: String?
         var lastFiredByID: [String: Date]
+        var activeRoute: ActiveDaemonRoute?
     }
 
     struct CatchUp {
@@ -332,11 +911,75 @@ final class ScheduledLocationManager: ObservableObject {
         try? data.write(to: storageURL, options: .atomic)
     }
 
+    // MARK: Route coordinate storage
+
+    static func routeFileURL(for taskID: UUID) -> URL {
+        return URL(fileURLWithPath: routesDirectory)
+            .appendingPathComponent("\(taskID.uuidString).json")
+    }
+
+    func saveRouteCoordinates(_ coords: [CLLocationCoordinate2D], for taskID: UUID) {
+        let simplified: [CLLocationCoordinate2D]
+        if coords.count > 2000 {
+            simplified = SavedRouteManager.simplifyDouglasPeucker(coords, toleranceMeters: 1.5)
+        } else {
+            simplified = coords
+        }
+        let compact = simplified.map { [$0.latitude, $0.longitude] }
+        let url = Self.routeFileURL(for: taskID)
+        try? FileManager.default.createDirectory(
+            at: url.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+        guard let data = try? JSONSerialization.data(withJSONObject: compact, options: []) else { return }
+        try? data.write(to: url, options: .atomic)
+    }
+
+    func loadRouteCoordinates(for taskID: UUID) -> [CLLocationCoordinate2D] {
+        let url = Self.routeFileURL(for: taskID)
+        guard let data = try? Data(contentsOf: url),
+              let array = try? JSONSerialization.jsonObject(with: data) as? [[Double]] else {
+            return []
+        }
+        return array.compactMap { pair in
+            guard pair.count >= 2 else { return nil }
+            return CLLocationCoordinate2D(latitude: pair[0], longitude: pair[1])
+        }
+    }
+
+    func removeRouteCoordinates(for taskID: UUID) {
+        let url = Self.routeFileURL(for: taskID)
+        try? FileManager.default.removeItem(at: url)
+    }
+
     // MARK: Mutations
 
-    func upsert(_ task: ScheduledLocation) {
+    func upsert(
+        _ task: ScheduledLocation,
+        routeCoordinates: [CLLocationCoordinate2D]? = nil,
+        disablingIDs: [UUID] = []
+    ) {
+        let now = Date()
+        if !disablingIDs.isEmpty {
+            let disableSet = Set(disablingIDs)
+            for idx in tasks.indices where disableSet.contains(tasks[idx].id) {
+                tasks[idx].isEnabled = false
+                tasks[idx].updatedAt = now
+            }
+        }
+
+        // Write route geometry before updating schedules.json so the daemon never
+        // observes a simulateRoute task referencing a missing file.
+        if task.action == .simulateRoute {
+            if let coords = routeCoordinates, coords.count >= 2 {
+                saveRouteCoordinates(coords, for: task.id)
+            }
+        } else {
+            removeRouteCoordinates(for: task.id)
+        }
+
         var stored = task
-        stored.updatedAt = Date()
+        stored.updatedAt = now
         if let index = tasks.firstIndex(where: { $0.id == task.id }) {
             tasks[index] = stored
         } else {
@@ -348,6 +991,7 @@ final class ScheduledLocationManager: ObservableObject {
 
     func delete(at offsets: IndexSet) {
         for index in offsets.sorted(by: >) where tasks.indices.contains(index) {
+            removeRouteCoordinates(for: tasks[index].id)
             tasks.remove(at: index)
         }
         save()
@@ -355,17 +999,60 @@ final class ScheduledLocationManager: ObservableObject {
     }
 
     func delete(id: UUID) {
+        removeRouteCoordinates(for: id)
         tasks.removeAll { $0.id == id }
         save()
         syncDaemon()
     }
 
-    func setEnabled(id: UUID, enabled: Bool) {
+    func setEnabled(id: UUID, enabled: Bool, disablingIDs: [UUID] = []) {
         guard let index = tasks.firstIndex(where: { $0.id == id }) else { return }
+        let now = Date()
+        if !disablingIDs.isEmpty {
+            let disableSet = Set(disablingIDs)
+            for idx in tasks.indices where disableSet.contains(tasks[idx].id) {
+                tasks[idx].isEnabled = false
+                tasks[idx].updatedAt = now
+            }
+        }
         tasks[index].isEnabled = enabled
-        tasks[index].updatedAt = Date()
+        tasks[index].updatedAt = now
         save()
         syncDaemon()
+    }
+
+    // MARK: Active daemon route control
+
+    func stopActiveDaemonRoute(stopSimulation: Bool) {
+        writeStopRouteSignal("stop")
+        if stopSimulation {
+            LocSimManager.stopLocSim()
+        }
+        clearActiveRouteOptimistically()
+    }
+
+    func yieldActiveDaemonRoute() {
+        writeStopRouteSignal("yield")
+        clearActiveRouteOptimistically()
+    }
+
+    private func writeStopRouteSignal(_ command: String) {
+        try? FileManager.default.createDirectory(
+            atPath: Self.daemonDirectory,
+            withIntermediateDirectories: true
+        )
+        let data = Data(command.utf8)
+        try? data.write(to: URL(fileURLWithPath: Self.stopRouteSignalPath), options: .atomic)
+    }
+
+    private func clearActiveRouteOptimistically() {
+        if var status = daemonStatus {
+            status.activeRoute = nil
+            daemonStatus = status
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+            self?.loadDaemonState()
+        }
     }
 
     // MARK: Sync with daemon
@@ -406,6 +1093,15 @@ final class ScheduledLocationManager: ObservableObject {
         return Date().timeIntervalSince(modified) < 30
     }
 
+    private static func heartbeatProtocolVersion() -> Int {
+        guard let data = FileManager.default.contents(atPath: daemonHeartbeatPath),
+              let dict = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let version = dict["protocolVersion"] as? Int else {
+            return 1
+        }
+        return version
+    }
+
     /// Stable fingerprint of everything that affects the installed daemon.
     private func currentFingerprint(_ snapshot: [ScheduledLocation]? = nil) -> String {
         let calendar = Calendar.current
@@ -420,7 +1116,7 @@ final class ScheduledLocationManager: ObservableObject {
         let attributes = try? FileManager.default.attributesOfItem(atPath: helperPath)
         let helperSize = (attributes?[.size] as? NSNumber)?.int64Value ?? 0
         let helperDate = (attributes?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0
-        return "\(version)|\(helperSize)|\(Int(helperDate))|\(data.base64EncodedString())"
+        return "\(version)|\(Self.requiredDaemonProtocolVersion)|\(helperSize)|\(Int(helperDate))|\(data.base64EncodedString())"
     }
 
     func syncDaemon(completion: (() -> Void)? = nil) {
@@ -466,6 +1162,10 @@ final class ScheduledLocationManager: ObservableObject {
             //    at least one enabled, schedulable task exists.
             let schedulable = snapshot.filter { task in
                 guard task.isEnabled else { return false }
+                if task.action == .simulateRoute {
+                    let routePath = Self.routesDirectory + "/\(task.id.uuidString).json"
+                    guard FileManager.default.fileExists(atPath: routePath) else { return false }
+                }
                 switch task.repeatRule {
                 case .weekly: return !task.weekdays.isEmpty
                 case .once: return task.oneOffDate != nil
@@ -474,10 +1174,10 @@ final class ScheduledLocationManager: ObservableObject {
             }
 
             let heartbeatFresh = Self.heartbeatIsFresh()
-            if heartbeatFresh {
-                // The resident daemon is already running (possibly installed
-                // manually on RootHide); schedules were just rewritten and
-                // the daemon picks them up on its next poll.
+            let protocolUpToDate = Self.heartbeatProtocolVersion() >= Self.requiredDaemonProtocolVersion
+            if heartbeatFresh && protocolUpToDate {
+                // The resident daemon is already running at a compatible protocol
+                // version; schedules were just rewritten and picked up on next poll.
                 installed = true
                 if message.isEmpty {
                     message = String(localized: "Daemon running")
@@ -600,12 +1300,37 @@ final class ScheduledLocationManager: ObservableObject {
             }
         }
 
+        var activeRoute: ActiveDaemonRoute? = nil
+        if let rawRoute = dictionary["activeRoute"] as? [String: Any],
+           let taskID = rawRoute["taskID"] as? String {
+            let taskName = rawRoute["taskName"] as? String ?? ""
+            let startName = rawRoute["startName"] as? String ?? ""
+            let endName = rawRoute["endName"] as? String ?? ""
+            let startedAt = (rawRoute["startedAt"] as? String).flatMap(Self.parseISO)
+            let estimatedEndAt = (rawRoute["estimatedEndAt"] as? String).flatMap(Self.parseISO)
+            let progress = (rawRoute["progress"] as? NSNumber)?.doubleValue ?? 0
+            let lat = (rawRoute["latitude"] as? NSNumber)?.doubleValue
+            let lon = (rawRoute["longitude"] as? NSNumber)?.doubleValue
+            activeRoute = ActiveDaemonRoute(
+                taskID: taskID,
+                taskName: taskName,
+                startName: startName,
+                endName: endName,
+                startedAt: startedAt,
+                estimatedEndAt: estimatedEndAt,
+                progress: min(max(progress, 0), 1),
+                currentLatitude: lat,
+                currentLongitude: lon
+            )
+        }
+
         let status = DaemonStatus(
             lastRunAt: (dictionary["lastRunAt"] as? String).flatMap(Self.parseISO),
             lastAction: dictionary["lastAction"] as? String,
             lastTaskName: dictionary["lastTaskName"] as? String,
             lastResult: dictionary["lastResult"] as? String,
-            lastFiredByID: fired
+            lastFiredByID: fired,
+            activeRoute: activeRoute
         )
         daemonStatus = status
     }
@@ -663,6 +1388,10 @@ final class ScheduledLocationManager: ObservableObject {
         for task in tasks where task.isEnabled {
             guard let candidate = task.mostRecentCandidate(now: now, calendar: calendar) else { continue }
             guard now.timeIntervalSince(candidate) <= ScheduledLocation.catchUpWindow else { continue }
+            // Never catch up a scheduled route whose planned end time has already passed.
+            if task.action == .simulateRoute && now.timeIntervalSince(candidate) >= task.effectiveDurationSeconds {
+                continue
+            }
             // Never "catch up" an occurrence that predates the task itself
             // (creation or the last edit/toggle).
             guard candidate >= max(task.createdAt, task.updatedAt) else { continue }

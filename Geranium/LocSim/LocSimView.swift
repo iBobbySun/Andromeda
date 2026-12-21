@@ -202,6 +202,9 @@ struct LocSimView: View {
                 JoystickView(
                     isActive: $joystickActive,
                     onMove: { newWgsCoord in
+                        if scheduleManager.daemonStatus?.activeRoute != nil {
+                            scheduleManager.yieldActiveDaemonRoute()
+                        }
                         joystickCoordinate = newWgsCoord
                         hasActiveLocation = true
                         let location = CLLocation(
@@ -343,6 +346,9 @@ struct LocSimView: View {
                         mapRegion = MKCoordinateRegion(padded)
                     }
                     if autoStart {
+                        if scheduleManager.daemonStatus?.activeRoute != nil {
+                            scheduleManager.yieldActiveDaemonRoute()
+                        }
                         routeSimulator.startSimulation(altitude: Double(altitude) ?? 0.0)
                         AlertKitAPI.present(
                             title: "🛣️ \(savedRoute.name)",
@@ -413,6 +419,9 @@ struct LocSimView: View {
 
     /// Entry point for coordinates already in WGS-84 (bookmarks, profiles, manual conversion).
     private func startSimulation(wgs84Coordinate: CLLocationCoordinate2D, altitude: Double, moveMap: Bool) {
+        if scheduleManager.daemonStatus?.activeRoute != nil {
+            scheduleManager.yieldActiveDaemonRoute()
+        }
         self.lat = wgs84Coordinate.latitude
         self.long = wgs84Coordinate.longitude
         self.hasActiveLocation = true
@@ -528,6 +537,9 @@ struct LocSimView: View {
         let task = catchUp.task
 
         if task.action == .stopSimulation {
+            if scheduleManager.daemonStatus?.activeRoute != nil {
+                scheduleManager.stopActiveDaemonRoute(stopSimulation: false)
+            }
             if routeSimulator.isSimulating {
                 routeSimulator.stopSimulation()
             } else {
@@ -535,6 +547,17 @@ struct LocSimView: View {
             }
             joystickActive = false
             hasActiveLocation = false
+        } else if task.action == .simulateRoute {
+            if Date().timeIntervalSince(catchUp.candidate) >= task.effectiveDurationSeconds {
+                scheduleManager.markCaughtUp(task: task, at: catchUp.candidate)
+                return
+            }
+            if scheduleManager.isDaemonReady {
+                // The daemon resumes in-progress scheduled routes directly.
+                return
+            }
+            scheduleManager.markCaughtUp(task: task, at: catchUp.candidate)
+            return
         } else {
             let coordinate = CLLocationCoordinate2D(latitude: task.latitude, longitude: task.longitude)
             lat = coordinate.latitude
@@ -637,6 +660,9 @@ struct LocSimView: View {
     }
 
     private func stopSimulation() {
+        if scheduleManager.daemonStatus?.activeRoute != nil {
+            scheduleManager.stopActiveDaemonRoute(stopSimulation: false)
+        }
         if routeSimulator.isSimulating {
             routeSimulator.stopSimulation()
         } else {
@@ -681,6 +707,9 @@ struct LocSimView: View {
 
     private func startRouteFromMap() {
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        if scheduleManager.daemonStatus?.activeRoute != nil {
+            scheduleManager.yieldActiveDaemonRoute()
+        }
         routeSimulator.startSimulation(altitude: Double(altitude) ?? 0.0)
         AlertKitAPI.present(
             title: String(localized: "Route Started"),
@@ -692,6 +721,9 @@ struct LocSimView: View {
 
     private func stopRouteFromMap() {
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        if scheduleManager.daemonStatus?.activeRoute != nil {
+            scheduleManager.stopActiveDaemonRoute(stopSimulation: false)
+        }
         routeSimulator.stopSimulation()
         joystickActive = false
         hasActiveLocation = false

@@ -932,6 +932,9 @@ struct RouteSimSheet: View {
     }
 
     private func startRoute() {
+        if ScheduledLocationManager.shared.daemonStatus?.activeRoute != nil {
+            ScheduledLocationManager.shared.yieldActiveDaemonRoute()
+        }
         routeSimulator.startSimulation(altitude: 0.0)
 
         AlertKitAPI.present(

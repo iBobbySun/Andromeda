@@ -161,7 +161,7 @@ class SavedRouteManager: ObservableObject {
 
     // MARK: - Douglas-Peucker Simplification (for huge GPX files)
 
-    private static func simplifyDouglasPeucker(
+    static func simplifyDouglasPeucker(
         _ points: [CLLocationCoordinate2D],
         toleranceMeters: Double
     ) -> [CLLocationCoordinate2D] {

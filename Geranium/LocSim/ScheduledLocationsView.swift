@@ -2,12 +2,13 @@
 //  ScheduledLocationsView.swift
 //  Andromeda
 //
-//  Manage location tasks executed by the launchd daemon.
+//  Manage scheduled location and scheduled route tasks executed by the launchd daemon.
 //
 
 import SwiftUI
 import MapKit
 import CoreLocation
+import Combine
 
 struct ScheduledLocationsView: View {
     @Binding var isPresented: Bool
@@ -21,10 +22,22 @@ struct ScheduledLocationsView: View {
     @State private var showAddSheet = false
     @State private var editingTask: ScheduledLocation?
 
+    // Conflict prompt when toggling a paused task back on.
+    @State private var pendingToggleTask: ScheduledLocation?
+    @State private var pendingToggleConflicts: [ScheduleConflict] = []
+    @State private var pendingToggleSuggestedStart: (hour: Int, minute: Int, oneOffDate: Date?)?
+    @State private var showToggleConflictDialog = false
+
+    private let stateRefreshTimer = Timer.publish(every: 3, on: .main, in: .common).autoconnect()
+
     var body: some View {
         NavigationView {
             List {
                 statusSection
+
+                if let activeRoute = manager.daemonStatus?.activeRoute {
+                    activeRouteSection(activeRoute)
+                }
 
                 if manager.tasks.isEmpty {
                     Section {
@@ -103,26 +116,122 @@ struct ScheduledLocationsView: View {
                     }
                 }
             }
+            .onReceive(stateRefreshTimer) { _ in
+                manager.loadDaemonState()
+            }
+            .confirmationDialog(
+                String(localized: "Schedule Conflict"),
+                isPresented: $showToggleConflictDialog,
+                titleVisibility: .visible
+            ) {
+                if let task = pendingToggleTask {
+                    if let suggested = pendingToggleSuggestedStart {
+                        let label = conflictDelayLabel(for: task, suggested: suggested)
+                        Button(label) {
+                            var updated = task
+                            updated.hour = suggested.hour
+                            updated.minute = suggested.minute
+                            if updated.repeatRule == .once, let nextDate = suggested.oneOffDate {
+                                updated.oneOffDate = nextDate
+                            }
+                            updated.isEnabled = true
+                            manager.upsert(updated)
+                            clearPendingToggleConflict()
+                        }
+                    }
+
+                    Button(String(localized: "Disable Conflicting & Enable"), role: .destructive) {
+                        let ids = pendingToggleConflicts.map { $0.conflictingTask.id }
+                        manager.setEnabled(id: task.id, enabled: true, disablingIDs: ids)
+                        clearPendingToggleConflict()
+                    }
+                }
+
+                Button("Cancel", role: .cancel) {
+                    clearPendingToggleConflict()
+                }
+            } message: {
+                Text(conflictDialogMessage(for: pendingToggleConflicts))
+            }
         }
         .sheet(isPresented: $showAddSheet) {
             ScheduledLocationEditor(
                 task: nil,
+                existingTasks: manager.tasks,
                 currentLat: currentLat,
                 currentLong: currentLong,
                 hasActiveLocation: hasActiveLocation,
                 currentAltitude: currentAltitude,
-                onSave: { manager.upsert($0) }
+                onSave: { updated, routeCoords, disablingIDs in
+                    manager.upsert(updated, routeCoordinates: routeCoords, disablingIDs: disablingIDs)
+                }
             )
         }
         .sheet(item: $editingTask) { task in
             ScheduledLocationEditor(
                 task: task,
+                existingTasks: manager.tasks,
                 currentLat: currentLat,
                 currentLong: currentLong,
                 hasActiveLocation: hasActiveLocation,
                 currentAltitude: currentAltitude,
-                onSave: { manager.upsert($0) }
+                onSave: { updated, routeCoords, disablingIDs in
+                    manager.upsert(updated, routeCoordinates: routeCoords, disablingIDs: disablingIDs)
+                }
             )
+        }
+    }
+
+    // MARK: - Active route banner
+
+    @ViewBuilder
+    private func activeRouteSection(_ active: ScheduledLocationManager.ActiveDaemonRoute) -> some View {
+        Section(header: Text("Active Scheduled Route")) {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Image(systemName: "location.north.line.fill")
+                        .foregroundColor(.green)
+                    Text(active.taskName.isEmpty ? String(localized: "Scheduled Route") : active.taskName)
+                        .font(.subheadline)
+                        .fontWeight(.semibold)
+                    Spacer()
+                    Text("\(Int((active.progress * 100).rounded()))%")
+                        .font(.caption.monospacedDigit())
+                        .fontWeight(.bold)
+                        .foregroundColor(.green)
+                }
+
+                if !active.startName.isEmpty || !active.endName.isEmpty {
+                    Text("\(active.startName) → \(active.endName)")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                        .lineLimit(1)
+                }
+
+                ProgressView(value: active.progress)
+                    .progressViewStyle(LinearProgressViewStyle(tint: .green))
+
+                HStack {
+                    if let end = active.estimatedEndAt {
+                        Text(String(
+                            format: String(localized: "ETA: %@"),
+                            ScheduledLocation.timeFormatter.string(from: end)
+                        ))
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                    }
+                    Spacer()
+                    Button(role: .destructive) {
+                        manager.stopActiveDaemonRoute(stopSimulation: true)
+                    } label: {
+                        Label("Stop", systemImage: "stop.fill")
+                            .font(.caption.weight(.semibold))
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(.red)
+                }
+            }
+            .padding(.vertical, 4)
         }
     }
 
@@ -215,20 +324,79 @@ struct ScheduledLocationsView: View {
     // MARK: - Rows
 
     private func taskRow(_ task: ScheduledLocation) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            VStack(alignment: .leading, spacing: 5) {
-                Text(task.name)
-                    .font(.headline)
+        let isRunning = manager.daemonStatus?.activeRoute?.taskID == task.id.uuidString
+        let hasConflict = task.isEnabled && ScheduleConflictDetector.hasConflict(task: task, in: manager.tasks)
 
+        return HStack(alignment: .top, spacing: 12) {
+            VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 6) {
-                    Image(systemName: task.action == .setLocation ? "mappin.circle.fill" : "location.slash.fill")
-                        .foregroundColor(task.action == .setLocation ? .blue : .red)
-                        .font(.caption)
-                    Text(task.action == .setLocation
-                         ? task.coordinateText
-                         : String(localized: "Stops location simulation"))
-                        .font(.caption)
-                        .foregroundColor(.secondary)
+                    Text(task.name)
+                        .font(.headline)
+
+                    if isRunning {
+                        Text("Running")
+                            .font(.system(size: 10, weight: .semibold))
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(Capsule().fill(Color.green.opacity(0.18)))
+                            .foregroundColor(.green)
+                    }
+
+                    if hasConflict {
+                        Text("Conflict")
+                            .font(.system(size: 10, weight: .semibold))
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(Capsule().fill(Color.orange.opacity(0.2)))
+                            .foregroundColor(.orange)
+                    }
+                }
+
+                switch task.action {
+                case .setLocation:
+                    HStack(spacing: 6) {
+                        Image(systemName: "mappin.circle.fill")
+                            .foregroundColor(.blue)
+                            .font(.caption)
+                        Text(task.coordinateText)
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                    }
+
+                case .simulateRoute:
+                    HStack(spacing: 6) {
+                        Image(systemName: task.resolvedTravelMode.icon)
+                            .foregroundColor(.indigo)
+                            .font(.caption)
+                        Text(task.routeSummaryText)
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                            .lineLimit(1)
+                    }
+
+                    HStack(spacing: 6) {
+                        Text("\(task.resolvedTravelMode.localizedName) \(String(format: "%.1fx", task.resolvedSpeedMultiplier))")
+                        Text("·")
+                        Text(task.formattedRouteDistance)
+                        Text("·")
+                        Text(task.formattedRouteDuration)
+                        if task.stopOnArrival {
+                            Text("·")
+                            Text("Stop on arrival")
+                        }
+                    }
+                    .font(.caption2)
+                    .foregroundColor(.secondary)
+
+                case .stopSimulation:
+                    HStack(spacing: 6) {
+                        Image(systemName: "location.slash.fill")
+                            .foregroundColor(.red)
+                            .font(.caption)
+                        Text("Stops location simulation")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                    }
                 }
 
                 HStack(spacing: 6) {
@@ -245,8 +413,8 @@ struct ScheduledLocationsView: View {
                             format: String(localized: "Next: %@"),
                             ScheduledLocation.dateTimeFormatter.string(from: next)
                         ))
-                            .font(.caption)
-                            .foregroundColor(.secondary)
+                        .font(.caption)
+                        .foregroundColor(.secondary)
                     }
                 }
             }
@@ -257,7 +425,9 @@ struct ScheduledLocationsView: View {
 
             Toggle("", isOn: Binding(
                 get: { task.isEnabled },
-                set: { manager.setEnabled(id: task.id, enabled: $0) }
+                set: { newValue in
+                    handleToggle(task: task, enabled: newValue)
+                }
             ))
             .labelsHidden()
         }
@@ -289,6 +459,71 @@ struct ScheduledLocationsView: View {
             }
         }
     }
+
+    // MARK: - Toggle conflict guard
+
+    private func handleToggle(task: ScheduledLocation, enabled: Bool) {
+        guard enabled else {
+            manager.setEnabled(id: task.id, enabled: false)
+            return
+        }
+        var candidate = task
+        candidate.isEnabled = true
+        let conflicts = ScheduleConflictDetector.conflicts(for: candidate, against: manager.tasks)
+        if conflicts.isEmpty {
+            manager.setEnabled(id: task.id, enabled: true)
+            return
+        }
+        pendingToggleTask = task
+        pendingToggleConflicts = conflicts
+        pendingToggleSuggestedStart = ScheduleConflictDetector.suggestedNextStart(
+            for: candidate,
+            against: manager.tasks
+        )
+        showToggleConflictDialog = true
+    }
+
+    private func clearPendingToggleConflict() {
+        pendingToggleTask = nil
+        pendingToggleConflicts = []
+        pendingToggleSuggestedStart = nil
+    }
+}
+
+// MARK: - Conflict text helpers
+
+private func conflictDialogMessage(for conflicts: [ScheduleConflict]) -> String {
+    let lines = conflicts.map { "• \($0.summary)" }.joined(separator: "\n")
+    return String(
+        format: String(localized: "Only one scheduled task can run at a time. Overlaps with:\n%@"),
+        lines
+    )
+}
+
+private func conflictDelayLabel(
+    for task: ScheduledLocation,
+    suggested: (hour: Int, minute: Int, oneOffDate: Date?)
+) -> String {
+    let timeText: String
+    if task.repeatRule == .once, let date = suggested.oneOffDate {
+        timeText = ScheduledLocation.dateTimeFormatter.string(from: date)
+    } else {
+        timeText = String(format: "%02d:%02d", suggested.hour, suggested.minute)
+    }
+    return String(format: String(localized: "Delay to %@ & Enable"), timeText)
+}
+
+private func conflictSaveDelayLabel(
+    for task: ScheduledLocation,
+    suggested: (hour: Int, minute: Int, oneOffDate: Date?)
+) -> String {
+    let timeText: String
+    if task.repeatRule == .once, let date = suggested.oneOffDate {
+        timeText = ScheduledLocation.dateTimeFormatter.string(from: date)
+    } else {
+        timeText = String(format: "%02d:%02d", suggested.hour, suggested.minute)
+    }
+    return String(format: String(localized: "Delay to %@ & Save"), timeText)
 }
 
 // MARK: - Editor
@@ -310,14 +545,41 @@ struct ScheduledLocationEditor: View {
         }
     }
 
+    private enum EditorSheet: Identifiable {
+        case singleFavorite
+        case routeStartFavorite
+        case routeEndFavorite
+
+        var id: String {
+            switch self {
+            case .singleFavorite: return "singleFavorite"
+            case .routeStartFavorite: return "routeStartFavorite"
+            case .routeEndFavorite: return "routeEndFavorite"
+            }
+        }
+    }
+
+    private struct CalculatedRouteOption: Identifiable {
+        let id = UUID()
+        let index: Int
+        let route: MKRoute
+        let wgsCoordinates: [CLLocationCoordinate2D]
+
+        var name: String {
+            if index == 0 { return String(localized: "Fastest Route") }
+            return String(format: String(localized: "Alternative %lld"), index)
+        }
+    }
+
     @Environment(\.dismiss) private var dismiss
 
     let task: ScheduledLocation?
+    let existingTasks: [ScheduledLocation]
     let currentLat: Double
     let currentLong: Double
     let hasActiveLocation: Bool
     let currentAltitude: Double
-    let onSave: (ScheduledLocation) -> Void
+    let onSave: (ScheduledLocation, [CLLocationCoordinate2D]?, [UUID]) -> Void
 
     @State private var name: String
     @State private var action: ScheduledAction
@@ -330,6 +592,7 @@ struct ScheduledLocationEditor: View {
     @State private var hasCoordinate: Bool
     @State private var altitudeText: String
 
+    // Single-point location state
     @State private var locationMode: LocationMode = .search
     @State private var searchText = ""
     @State private var searchResults: [MKMapItem] = []
@@ -337,17 +600,61 @@ struct ScheduledLocationEditor: View {
     @State private var manualLat = ""
     @State private var manualLon = ""
     @State private var manualCRS: CoordinateSystem = .wgs84
-    @State private var showFavoritesPicker = false
+
+    // Scheduled route state (stored strictly in WGS-84)
+    @State private var routeStartName: String
+    @State private var routeStartCoord: CLLocationCoordinate2D?
+    @State private var routeStartQuery = ""
+    @State private var routeStartResults: [MKMapItem] = []
+    @State private var isSearchingRouteStart = false
+    @State private var showStartManual = false
+    @State private var startManualLat = ""
+    @State private var startManualLon = ""
+    @State private var startManualCRS: CoordinateSystem = .wgs84
+
+    @State private var routeEndName: String
+    @State private var routeEndCoord: CLLocationCoordinate2D?
+    @State private var routeEndQuery = ""
+    @State private var routeEndResults: [MKMapItem] = []
+    @State private var isSearchingRouteEnd = false
+    @State private var showEndManual = false
+    @State private var endManualLat = ""
+    @State private var endManualLon = ""
+    @State private var endManualCRS: CoordinateSystem = .wgs84
+
+    @State private var routeTravelMode: TravelMode
+    @State private var routeSpeedMultiplier: Double
+    @State private var routeDistance: Double
+    @State private var routeDuration: TimeInterval
+    @State private var routeCoordinates: [CLLocationCoordinate2D]
+    @State private var stopOnArrival: Bool
+
+    @State private var calculatedRoutes: [CalculatedRouteOption] = []
+    @State private var selectedRouteIndex: Int = 0
+    @State private var isCalculatingRoute = false
+    @State private var routeErrorMessage: String? = nil
+    @State private var routeRequestToken: Int = 0
+
+    // Consolidated modal sheet state (avoids multi-.sheet conflicts on iOS 15/16)
+    @State private var activeSheet: EditorSheet? = nil
+
+    // Save conflict resolution
+    @State private var pendingSaveCandidate: ScheduledLocation? = nil
+    @State private var pendingSaveConflicts: [ScheduleConflict] = []
+    @State private var pendingSaveSuggestedStart: (hour: Int, minute: Int, oneOffDate: Date?)? = nil
+    @State private var showSaveConflictDialog = false
 
     init(
         task: ScheduledLocation?,
+        existingTasks: [ScheduledLocation],
         currentLat: Double,
         currentLong: Double,
         hasActiveLocation: Bool,
         currentAltitude: Double,
-        onSave: @escaping (ScheduledLocation) -> Void
+        onSave: @escaping (ScheduledLocation, [CLLocationCoordinate2D]?, [UUID]) -> Void
     ) {
         self.task = task
+        self.existingTasks = existingTasks
         self.currentLat = currentLat
         self.currentLong = currentLong
         self.hasActiveLocation = hasActiveLocation
@@ -371,6 +678,60 @@ struct ScheduledLocationEditor: View {
         _altitudeText = State(initialValue: String(format: "%.0f", task?.altitude ?? (hasActiveLocation ? currentAltitude : 0)))
         _manualLat = State(initialValue: task != nil ? String(format: "%.6f", task?.latitude ?? 0) : "")
         _manualLon = State(initialValue: task != nil ? String(format: "%.6f", task?.longitude ?? 0) : "")
+
+        let initialStartCoord: CLLocationCoordinate2D?
+        if let sLat = task?.routeStartLat, let sLon = task?.routeStartLon {
+            initialStartCoord = CLLocationCoordinate2D(latitude: sLat, longitude: sLon)
+        } else {
+            initialStartCoord = nil
+        }
+        let initialEndCoord: CLLocationCoordinate2D?
+        if let eLat = task?.routeEndLat, let eLon = task?.routeEndLon {
+            initialEndCoord = CLLocationCoordinate2D(latitude: eLat, longitude: eLon)
+        } else {
+            initialEndCoord = nil
+        }
+
+        _routeStartName = State(initialValue: task?.routeStartName ?? "")
+        _routeStartCoord = State(initialValue: initialStartCoord)
+        _startManualLat = State(initialValue: initialStartCoord.map { String(format: "%.6f", $0.latitude) } ?? "")
+        _startManualLon = State(initialValue: initialStartCoord.map { String(format: "%.6f", $0.longitude) } ?? "")
+
+        _routeEndName = State(initialValue: task?.routeEndName ?? "")
+        _routeEndCoord = State(initialValue: initialEndCoord)
+        _endManualLat = State(initialValue: initialEndCoord.map { String(format: "%.6f", $0.latitude) } ?? "")
+        _endManualLon = State(initialValue: initialEndCoord.map { String(format: "%.6f", $0.longitude) } ?? "")
+
+        let initialMode = task?.resolvedTravelMode ?? .driving
+        let initialMult = task?.resolvedSpeedMultiplier ?? 1.0
+        let initialDist = task?.routeDistance ?? 0
+        let initialDur = task?.routeDuration ?? (initialDist > 0 ? initialDist / max(initialMode.speed * initialMult, 0.1) : 0)
+        let preloadedCoords: [CLLocationCoordinate2D]
+        if let existingTask = task, existingTask.action == .simulateRoute {
+            preloadedCoords = ScheduledLocationManager.shared.loadRouteCoordinates(for: existingTask.id)
+        } else {
+            preloadedCoords = []
+        }
+
+        _routeTravelMode = State(initialValue: initialMode)
+        _routeSpeedMultiplier = State(initialValue: initialMult)
+        _routeDistance = State(initialValue: initialDist)
+        _routeDuration = State(initialValue: initialDur)
+        _routeCoordinates = State(initialValue: preloadedCoords)
+        _stopOnArrival = State(initialValue: task?.stopOnArrival ?? false)
+    }
+
+    private var liveDraftTask: ScheduledLocation {
+        buildDraftTask(isEnabledOverride: task?.isEnabled ?? true)
+    }
+
+    private var liveConflicts: [ScheduleConflict] {
+        ScheduleConflictDetector.conflicts(for: liveDraftTask, against: existingTasks)
+    }
+
+    private var liveSuggestedStart: (hour: Int, minute: Int, oneOffDate: Date?)? {
+        guard !liveConflicts.isEmpty else { return nil }
+        return ScheduleConflictDetector.suggestedNextStart(for: liveDraftTask, against: existingTasks)
     }
 
     var body: some View {
@@ -388,6 +749,12 @@ struct ScheduledLocationEditor: View {
 
                 if action == .setLocation {
                     locationSection
+                } else if action == .simulateRoute {
+                    routePointsSection
+                    routeModeSection
+                    if routeStartCoord != nil && routeEndCoord != nil {
+                        routePreviewSection
+                    }
                 }
 
                 Section(header: Text("Schedule")) {
@@ -417,7 +784,16 @@ struct ScheduledLocationEditor: View {
                         weekdaySelector
                     }
 
-                    if action == .setLocation {
+                    if action == .simulateRoute {
+                        Toggle("Stop Simulation on Arrival", isOn: $stopOnArrival)
+                        Text(stopOnArrival
+                             ? "Stops simulated location automatically once the route finishes."
+                             : "Keeps the simulated location at the destination after arrival.")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                    }
+
+                    if action == .setLocation || action == .simulateRoute {
                         HStack {
                             Text("Altitude (m)")
                             Spacer()
@@ -427,6 +803,10 @@ struct ScheduledLocationEditor: View {
                                 .frame(width: 100)
                         }
                     }
+                }
+
+                if !liveConflicts.isEmpty {
+                    conflictWarningSection
                 }
 
                 Section(footer: Text("The daemon applies the task even when Andromeda is closed. One-off tasks expire after they fire; use the toggle to pause a task.")) {
@@ -443,19 +823,76 @@ struct ScheduledLocationEditor: View {
                     Button("Save") { save() }
                 }
             }
-        }
-        .sheet(isPresented: $showFavoritesPicker) {
-            FavoriteLocationPicker { entry in
-                setCoordinate(CLLocationCoordinate2D(latitude: entry.lat, longitude: entry.lon))
-                if name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    name = entry.name
+            .confirmationDialog(
+                String(localized: "Schedule Conflict"),
+                isPresented: $showSaveConflictDialog,
+                titleVisibility: .visible
+            ) {
+                if let candidate = pendingSaveCandidate {
+                    if let suggested = pendingSaveSuggestedStart {
+                        Button(conflictSaveDelayLabel(for: candidate, suggested: suggested)) {
+                            var adjusted = candidate
+                            adjusted.hour = suggested.hour
+                            adjusted.minute = suggested.minute
+                            if adjusted.repeatRule == .once, let nextDate = suggested.oneOffDate {
+                                adjusted.oneOffDate = nextDate
+                            }
+                            commitSave(adjusted, disablingIDs: [])
+                        }
+                    }
+
+                    Button(String(localized: "Disable Conflicting & Save"), role: .destructive) {
+                        let ids = pendingSaveConflicts.map { $0.conflictingTask.id }
+                        commitSave(candidate, disablingIDs: ids)
+                    }
                 }
-                showFavoritesPicker = false
+
+                Button("Modify Time", role: .cancel) {
+                    pendingSaveCandidate = nil
+                    pendingSaveConflicts = []
+                    pendingSaveSuggestedStart = nil
+                }
+            } message: {
+                Text(conflictDialogMessage(for: pendingSaveConflicts))
+            }
+        }
+        .sheet(item: $activeSheet) { sheet in
+            switch sheet {
+            case .singleFavorite:
+                FavoriteLocationPickerSheet(
+                    title: String(localized: "Favorites"),
+                    accentColor: .blue
+                ) { item in
+                    setCoordinate(CLLocationCoordinate2D(latitude: item.lat, longitude: item.long))
+                    if name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        name = item.name
+                    }
+                }
+            case .routeStartFavorite:
+                FavoriteLocationPickerSheet(
+                    title: String(localized: "Select Start Point"),
+                    accentColor: .green
+                ) { item in
+                    setRouteStart(
+                        coord: CLLocationCoordinate2D(latitude: item.lat, longitude: item.long),
+                        name: item.name
+                    )
+                }
+            case .routeEndFavorite:
+                FavoriteLocationPickerSheet(
+                    title: String(localized: "Select Destination"),
+                    accentColor: .red
+                ) { item in
+                    setRouteEnd(
+                        coord: CLLocationCoordinate2D(latitude: item.lat, longitude: item.long),
+                        name: item.name
+                    )
+                }
             }
         }
     }
 
-    // MARK: Location section
+    // MARK: - Single location section
 
     @ViewBuilder
     private var locationSection: some View {
@@ -538,7 +975,7 @@ struct ScheduledLocationEditor: View {
             }
 
             Button {
-                showFavoritesPicker = true
+                activeSheet = .singleFavorite
             } label: {
                 Label("Pick from Favorites", systemImage: "star.fill")
             }
@@ -555,6 +992,407 @@ struct ScheduledLocationEditor: View {
                         .font(.caption)
                         .foregroundColor(.red)
                 }
+            }
+        }
+    }
+
+    // MARK: - Route points section
+
+    @ViewBuilder
+    private var routePointsSection: some View {
+        Section(header: Text("Route Points")) {
+            routeEndpointBlock(
+                title: String(localized: "Start Point"),
+                icon: "play.circle.fill",
+                tint: .green,
+                selectedName: routeStartName,
+                selectedCoord: routeStartCoord,
+                query: $routeStartQuery,
+                isSearching: isSearchingRouteStart,
+                results: routeStartResults,
+                showManual: $showStartManual,
+                manualLat: $startManualLat,
+                manualLon: $startManualLon,
+                manualCRS: $startManualCRS,
+                onSearch: { searchRouteEndpoint(isStart: true) },
+                onPickFavorite: { activeSheet = .routeStartFavorite },
+                onSelectResult: { item in
+                    let wgs = CoordTransform.mapToWgs84(item.placemark.coordinate)
+                    setRouteStart(coord: wgs, name: item.name ?? String(localized: "Start"))
+                },
+                onApplyManual: { applyRouteManualCoordinate(isStart: true) }
+            )
+
+            HStack {
+                Spacer()
+                Button {
+                    swapRouteEndpoints()
+                } label: {
+                    Label("Swap Start & Destination", systemImage: "arrow.up.arrow.down")
+                        .font(.caption.weight(.semibold))
+                }
+                .buttonStyle(.borderless)
+                .disabled(routeStartCoord == nil && routeEndCoord == nil)
+                Spacer()
+            }
+
+            routeEndpointBlock(
+                title: String(localized: "Destination"),
+                icon: "flag.checkered.circle.fill",
+                tint: .red,
+                selectedName: routeEndName,
+                selectedCoord: routeEndCoord,
+                query: $routeEndQuery,
+                isSearching: isSearchingRouteEnd,
+                results: routeEndResults,
+                showManual: $showEndManual,
+                manualLat: $endManualLat,
+                manualLon: $endManualLon,
+                manualCRS: $endManualCRS,
+                onSearch: { searchRouteEndpoint(isStart: false) },
+                onPickFavorite: { activeSheet = .routeEndFavorite },
+                onSelectResult: { item in
+                    let wgs = CoordTransform.mapToWgs84(item.placemark.coordinate)
+                    setRouteEnd(coord: wgs, name: item.name ?? String(localized: "Destination"))
+                },
+                onApplyManual: { applyRouteManualCoordinate(isStart: false) }
+            )
+        }
+    }
+
+    @ViewBuilder
+    private func routeEndpointBlock(
+        title: String,
+        icon: String,
+        tint: Color,
+        selectedName: String,
+        selectedCoord: CLLocationCoordinate2D?,
+        query: Binding<String>,
+        isSearching: Bool,
+        results: [MKMapItem],
+        showManual: Binding<Bool>,
+        manualLat: Binding<String>,
+        manualLon: Binding<String>,
+        manualCRS: Binding<CoordinateSystem>,
+        onSearch: @escaping () -> Void,
+        onPickFavorite: @escaping () -> Void,
+        onSelectResult: @escaping (MKMapItem) -> Void,
+        onApplyManual: @escaping () -> Void
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Image(systemName: icon)
+                    .foregroundColor(tint)
+                Text(title)
+                    .font(.subheadline.weight(.semibold))
+                Spacer()
+                Button(action: onPickFavorite) {
+                    HStack(spacing: 4) {
+                        Image(systemName: "star.fill")
+                            .font(.caption2)
+                        Text("Favorites")
+                            .font(.caption.weight(.medium))
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background(Capsule().fill(Color.orange.opacity(0.15)))
+                    .foregroundColor(.orange)
+                }
+                .buttonStyle(.borderless)
+            }
+
+            HStack {
+                TextField("Search address or paste lat, lon...", text: query, onCommit: onSearch)
+                    .autocapitalization(.none)
+                    .disableAutocorrection(true)
+                if isSearching {
+                    ProgressView()
+                        .scaleEffect(0.8)
+                } else {
+                    Button(action: onSearch) {
+                        Image(systemName: "magnifyingglass")
+                    }
+                    .buttonStyle(.borderless)
+                }
+            }
+
+            if !results.isEmpty {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(Array(results.prefix(5).enumerated()), id: \.offset) { idx, item in
+                        Button {
+                            onSelectResult(item)
+                        } label: {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(item.name ?? String(localized: "Unknown"))
+                                    .font(.subheadline)
+                                    .foregroundColor(.primary)
+                                if let address = item.placemark.title {
+                                    Text(address)
+                                        .font(.caption)
+                                        .foregroundColor(.secondary)
+                                        .lineLimit(1)
+                                }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.vertical, 6)
+                        }
+                        .buttonStyle(.borderless)
+
+                        if idx < min(results.count, 5) - 1 {
+                            Divider()
+                        }
+                    }
+                }
+                .padding(.horizontal, 8)
+                .background(
+                    RoundedRectangle(cornerRadius: 8)
+                        .fill(Color(UIColor.tertiarySystemBackground))
+                )
+            }
+
+            DisclosureGroup("Manual Coordinates", isExpanded: showManual) {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        TextField("Latitude", text: manualLat)
+                            .keyboardType(.numbersAndPunctuation)
+                        Divider()
+                        TextField("Longitude", text: manualLon)
+                            .keyboardType(.numbersAndPunctuation)
+                    }
+                    Picker("Coordinate System", selection: manualCRS) {
+                        ForEach(CoordinateSystem.allCases) { system in
+                            Text(system.shortName).tag(system)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    Button(action: onApplyManual) {
+                        Label("Apply Coordinates", systemImage: "arrow.down.circle")
+                            .font(.subheadline)
+                    }
+                    .buttonStyle(.borderless)
+                }
+                .padding(.top, 4)
+            }
+            .font(.caption)
+            .foregroundColor(.secondary)
+
+            if let coord = selectedCoord {
+                HStack(spacing: 6) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.caption)
+                        .foregroundColor(.green)
+                    if !selectedName.isEmpty {
+                        Text(selectedName)
+                            .font(.caption.weight(.medium))
+                            .foregroundColor(.primary)
+                            .lineLimit(1)
+                    }
+                    Spacer()
+                    Text(String(format: "%.5f, %.5f", coord.latitude, coord.longitude))
+                        .font(.system(.caption2, design: .monospaced))
+                        .foregroundColor(.secondary)
+                }
+            } else {
+                Text("Not selected")
+                    .font(.caption)
+                    .foregroundColor(.red)
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    // MARK: - Travel mode & speed section
+
+    @ViewBuilder
+    private var routeModeSection: some View {
+        Section(header: Text("Travel Mode")) {
+            HStack(spacing: 10) {
+                ForEach(TravelMode.allCases, id: \.self) { mode in
+                    Button {
+                        guard routeTravelMode != mode else { return }
+                        routeTravelMode = mode
+                        updateDurationForCurrentSpeed()
+                        if routeStartCoord != nil && routeEndCoord != nil {
+                            calculateRoutes()
+                        }
+                    } label: {
+                        VStack(spacing: 4) {
+                            Image(systemName: mode.icon)
+                                .font(.title3)
+                            Text(mode.localizedName)
+                                .font(.caption)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 10)
+                        .background(
+                            RoundedRectangle(cornerRadius: 10)
+                                .fill(routeTravelMode == mode
+                                      ? Color.accentColor.opacity(0.18)
+                                      : Color(UIColor.tertiarySystemFill))
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 10)
+                                .stroke(routeTravelMode == mode ? Color.accentColor : Color.clear, lineWidth: 1.5)
+                        )
+                    }
+                    .buttonStyle(.borderless)
+                    .foregroundColor(routeTravelMode == mode ? .accentColor : .primary)
+                }
+            }
+            .padding(.vertical, 2)
+
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text("Speed")
+                    Spacer()
+                    Text("\(String(format: "%.1f", routeSpeedMultiplier))x (\(routeTravelMode.formattedSpeed(multiplier: routeSpeedMultiplier)))")
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+                }
+
+                Slider(value: $routeSpeedMultiplier, in: 0.1...10.0, step: 0.1)
+                    .onChange(of: routeSpeedMultiplier) { _ in
+                        updateDurationForCurrentSpeed()
+                    }
+            }
+        }
+    }
+
+    // MARK: - Route preview & ETA section
+
+    @ViewBuilder
+    private var routePreviewSection: some View {
+        Section(header: Text("Route Preview")) {
+            if isCalculatingRoute {
+                HStack(spacing: 10) {
+                    ProgressView()
+                    Text("Calculating route…")
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+                }
+            } else if let error = routeErrorMessage {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(error)
+                        .font(.caption)
+                        .foregroundColor(.red)
+                    Button {
+                        calculateRoutes()
+                    } label: {
+                        Label("Retry", systemImage: "arrow.clockwise")
+                    }
+                }
+            } else if routeCoordinates.count >= 2 {
+                let effectiveSpeed = max(routeTravelMode.speed * routeSpeedMultiplier, 0.1)
+                let previewDuration = max(routeDuration > 0 ? routeDuration : (routeDistance / effectiveSpeed), 1.0)
+                let draft = liveDraftTask
+
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Distance")
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                            Text(ScheduledLocation.formatDistance(routeDistance))
+                                .font(.subheadline.weight(.semibold))
+                        }
+                        Spacer()
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Estimated Duration")
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                            Text(ScheduledLocation.formatDuration(previewDuration))
+                                .font(.subheadline.weight(.semibold))
+                        }
+                        Spacer()
+                        VStack(alignment: .trailing, spacing: 2) {
+                            Text("Arrival Time")
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                            Text(draft.arrivalTimeText() ?? draft.timeText)
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundColor(.accentColor)
+                        }
+                    }
+
+                    HStack(spacing: 6) {
+                        Image(systemName: "clock.arrow.circlepath")
+                            .font(.caption)
+                            .foregroundColor(.accentColor)
+                        Text(draft.timeRangeText)
+                            .font(.caption.monospacedDigit())
+                            .foregroundColor(.secondary)
+                        Spacer()
+                        Button {
+                            calculateRoutes()
+                        } label: {
+                            Label("Recalculate", systemImage: "arrow.clockwise")
+                                .font(.caption)
+                        }
+                        .buttonStyle(.borderless)
+                    }
+                }
+                .padding(.vertical, 2)
+
+                if calculatedRoutes.count > 1 {
+                    ForEach(calculatedRoutes) { option in
+                        let optionDuration = max(option.route.distance / effectiveSpeed, 1.0)
+                        Button {
+                            selectCalculatedRoute(at: option.index)
+                        } label: {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(option.name)
+                                        .font(.subheadline.weight(.medium))
+                                        .foregroundColor(.primary)
+                                    Text("\(ScheduledLocation.formatDistance(option.route.distance)) · \(ScheduledLocation.formatDuration(optionDuration))")
+                                        .font(.caption)
+                                        .foregroundColor(.secondary)
+                                }
+                                Spacer()
+                                if selectedRouteIndex == option.index {
+                                    Image(systemName: "checkmark.circle.fill")
+                                        .foregroundColor(.accentColor)
+                                }
+                            }
+                        }
+                        .buttonStyle(.borderless)
+                    }
+                }
+            } else {
+                Button {
+                    calculateRoutes()
+                } label: {
+                    Label("Calculate Route", systemImage: "point.topleft.down.to.point.bottomright.curvepath.fill")
+                }
+            }
+        }
+    }
+
+    // MARK: - Conflict warning section
+
+    @ViewBuilder
+    private var conflictWarningSection: some View {
+        Section(header: Label("Time Conflict Detected", systemImage: "exclamationmark.triangle.fill").foregroundColor(.orange)) {
+            ForEach(liveConflicts) { conflict in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(conflict.conflictingTask.name)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundColor(.orange)
+                    Text(conflict.conflictingTask.repeatDescription)
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                }
+            }
+            if let suggested = liveSuggestedStart {
+                let suggestedText: String = {
+                    if repeatRule == .once, let date = suggested.oneOffDate {
+                        return ScheduledLocation.dateTimeFormatter.string(from: date)
+                    }
+                    return String(format: "%02d:%02d", suggested.hour, suggested.minute)
+                }()
+                Text(String(format: String(localized: "Suggested available time: %@"), suggestedText))
+                    .font(.caption)
+                    .foregroundColor(.secondary)
             }
         }
     }
@@ -592,11 +1430,21 @@ struct ScheduledLocationEditor: View {
         .padding(.vertical, 4)
     }
 
-    // MARK: Actions
+    // MARK: - Single location actions
 
     private func performSearch() {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return }
+        if let parsed = CoordTransform.parseCoordinateString(query) {
+            let converted = CoordTransform.toWgs84(
+                CLLocationCoordinate2D(latitude: parsed.lat, longitude: parsed.lon),
+                from: manualCRS
+            )
+            setCoordinate(converted)
+            searchResults = []
+            searchText = ""
+            return
+        }
         isSearching = true
         let request = MKLocalSearch.Request()
         request.naturalLanguageQuery = query
@@ -655,33 +1503,233 @@ struct ScheduledLocationEditor: View {
         manualLon = String(format: "%.6f", coordinate.longitude)
     }
 
-    private func save() {
-        if action == .setLocation && !hasCoordinate {
-            UIApplication.shared.alert(body: String(localized: "Please select a location first."))
-            return
-        }
-        if repeatRule == .weekly && weekdays.isEmpty {
-            UIApplication.shared.alert(body: String(localized: "Select at least one weekday."))
-            return
-        }
-        if repeatRule == .once && oneOffDate <= Date() {
-            UIApplication.shared.alert(body: String(localized: "Please choose a future date and time."))
+    // MARK: - Route actions
+
+    private func searchRouteEndpoint(isStart: Bool) {
+        let rawQuery = (isStart ? routeStartQuery : routeEndQuery)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !rawQuery.isEmpty else { return }
+
+        // Auto-detect pasted coordinates before issuing a network search.
+        if let parsed = CoordTransform.parseCoordinateString(rawQuery) {
+            let crs = isStart ? startManualCRS : endManualCRS
+            let wgs = CoordTransform.toWgs84(
+                CLLocationCoordinate2D(latitude: parsed.lat, longitude: parsed.lon),
+                from: crs
+            )
+            let label = String(format: "%.4f, %.4f", wgs.latitude, wgs.longitude)
+            if isStart {
+                setRouteStart(coord: wgs, name: label)
+            } else {
+                setRouteEnd(coord: wgs, name: label)
+            }
             return
         }
 
+        if isStart { isSearchingRouteStart = true } else { isSearchingRouteEnd = true }
+        let request = MKLocalSearch.Request()
+        request.naturalLanguageQuery = rawQuery
+        MKLocalSearch(request: request).start { response, _ in
+            DispatchQueue.main.async {
+                if isStart {
+                    isSearchingRouteStart = false
+                    routeStartResults = response?.mapItems ?? []
+                } else {
+                    isSearchingRouteEnd = false
+                    routeEndResults = response?.mapItems ?? []
+                }
+                if (response?.mapItems ?? []).isEmpty {
+                    UIApplication.shared.alert(body: String(
+                        format: String(localized: "No results found for '%@'"),
+                        rawQuery
+                    ))
+                }
+            }
+        }
+    }
+
+    private func applyRouteManualCoordinate(isStart: Bool) {
+        let latText = (isStart ? startManualLat : endManualLat).trimmingCharacters(in: .whitespaces)
+        let lonText = (isStart ? startManualLon : endManualLon).trimmingCharacters(in: .whitespaces)
+        let crs = isStart ? startManualCRS : endManualCRS
+        guard let lat = Double(latText),
+              let lon = Double(lonText),
+              (-90...90).contains(lat),
+              (-180...180).contains(lon) else {
+            UIApplication.shared.alert(body: String(localized: "Enter a valid latitude and longitude."))
+            return
+        }
+        let wgs = CoordTransform.toWgs84(CLLocationCoordinate2D(latitude: lat, longitude: lon), from: crs)
+        let label = String(format: "%.4f, %.4f", wgs.latitude, wgs.longitude)
+        if isStart {
+            setRouteStart(coord: wgs, name: label)
+        } else {
+            setRouteEnd(coord: wgs, name: label)
+        }
+    }
+
+    private func setRouteStart(coord: CLLocationCoordinate2D, name: String) {
+        routeStartCoord = coord
+        routeStartName = name
+        startManualLat = String(format: "%.6f", coord.latitude)
+        startManualLon = String(format: "%.6f", coord.longitude)
+        routeStartResults = []
+        routeStartQuery = ""
+        if routeEndCoord != nil {
+            calculateRoutes()
+        }
+    }
+
+    private func setRouteEnd(coord: CLLocationCoordinate2D, name: String) {
+        routeEndCoord = coord
+        routeEndName = name
+        endManualLat = String(format: "%.6f", coord.latitude)
+        endManualLon = String(format: "%.6f", coord.longitude)
+        routeEndResults = []
+        routeEndQuery = ""
+        if routeStartCoord != nil {
+            calculateRoutes()
+        }
+    }
+
+    private func swapRouteEndpoints() {
+        let oldStartCoord = routeStartCoord
+        let oldStartName = routeStartName
+        let oldStartLat = startManualLat
+        let oldStartLon = startManualLon
+
+        routeStartCoord = routeEndCoord
+        routeStartName = routeEndName
+        startManualLat = endManualLat
+        startManualLon = endManualLon
+
+        routeEndCoord = oldStartCoord
+        routeEndName = oldStartName
+        endManualLat = oldStartLat
+        endManualLon = oldStartLon
+
+        routeStartResults = []
+        routeEndResults = []
+        if routeStartCoord != nil && routeEndCoord != nil {
+            calculateRoutes()
+        } else {
+            calculatedRoutes = []
+            routeCoordinates = []
+            routeDistance = 0
+            routeDuration = 0
+        }
+    }
+
+    private func calculateRoutes() {
+        guard let startWgs = routeStartCoord, let endWgs = routeEndCoord else { return }
+        routeRequestToken += 1
+        let token = routeRequestToken
+        isCalculatingRoute = true
+        routeErrorMessage = nil
+
+        let request = MKDirections.Request()
+        request.source = MKMapItem(placemark: MKPlacemark(coordinate: CoordTransform.wgs84ToMap(startWgs)))
+        request.destination = MKMapItem(placemark: MKPlacemark(coordinate: CoordTransform.wgs84ToMap(endWgs)))
+        request.transportType = routeTravelMode.transportType
+        request.requestsAlternateRoutes = true
+
+        MKDirections(request: request).calculate { response, error in
+            DispatchQueue.main.async {
+                guard token == routeRequestToken else { return }
+                isCalculatingRoute = false
+                if let error = error {
+                    calculatedRoutes = []
+                    routeCoordinates = []
+                    routeDistance = 0
+                    routeDuration = 0
+                    routeErrorMessage = String(format: String(localized: "Route error: %@"), error.localizedDescription)
+                    return
+                }
+                guard let routes = response?.routes, !routes.isEmpty else {
+                    calculatedRoutes = []
+                    routeCoordinates = []
+                    routeDistance = 0
+                    routeDuration = 0
+                    routeErrorMessage = String(localized: "No route found")
+                    return
+                }
+
+                calculatedRoutes = routes.enumerated().map { idx, route in
+                    let count = route.polyline.pointCount
+                    var mapCoords = [CLLocationCoordinate2D](repeating: CLLocationCoordinate2D(), count: count)
+                    route.polyline.getCoordinates(&mapCoords, range: NSRange(location: 0, length: count))
+                    let wgsCoords = mapCoords.map { CoordTransform.mapToWgs84($0) }
+                    return CalculatedRouteOption(index: idx, route: route, wgsCoordinates: wgsCoords)
+                }
+                selectCalculatedRoute(at: 0)
+            }
+        }
+    }
+
+    private func selectCalculatedRoute(at index: Int) {
+        guard index >= 0 && index < calculatedRoutes.count else { return }
+        selectedRouteIndex = index
+        let option = calculatedRoutes[index]
+        routeCoordinates = option.wgsCoordinates
+        routeDistance = option.route.distance
+        updateDurationForCurrentSpeed()
+    }
+
+    private func updateDurationForCurrentSpeed() {
+        let effectiveSpeed = max(routeTravelMode.speed * routeSpeedMultiplier, 0.1)
+        if routeDistance > 0 {
+            routeDuration = max(routeDistance / effectiveSpeed, 1.0)
+        } else {
+            routeDuration = 0
+        }
+    }
+
+    // MARK: - Draft & Save
+
+    private func buildDraftTask(isEnabledOverride: Bool) -> ScheduledLocation {
         let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
         var updated = task ?? ScheduledLocation(name: "")
-        updated.name = trimmedName.isEmpty
-            ? (action == .setLocation ? String(localized: "Scheduled Location") : String(localized: "Stop Simulation"))
-            : trimmedName
+        updated.isEnabled = isEnabledOverride
+
+        switch action {
+        case .setLocation:
+            updated.name = trimmedName.isEmpty ? String(localized: "Scheduled Location") : trimmedName
+        case .simulateRoute:
+            if trimmedName.isEmpty {
+                if !routeStartName.isEmpty && !routeEndName.isEmpty {
+                    updated.name = "\(routeStartName) → \(routeEndName)"
+                } else {
+                    updated.name = String(localized: "Scheduled Route")
+                }
+            } else {
+                updated.name = trimmedName
+            }
+        case .stopSimulation:
+            updated.name = trimmedName.isEmpty ? String(localized: "Stop Simulation") : trimmedName
+        }
+
         updated.action = action
+        updated.altitude = Double(altitudeText) ?? 0
+
         if action == .setLocation {
             updated.latitude = latitude
             updated.longitude = longitude
-            updated.altitude = Double(altitudeText) ?? 0
+        } else if action == .simulateRoute {
+            updated.routeStartName = routeStartName.isEmpty ? String(localized: "Start") : routeStartName
+            updated.routeStartLat = routeStartCoord?.latitude
+            updated.routeStartLon = routeStartCoord?.longitude
+            updated.routeEndName = routeEndName.isEmpty ? String(localized: "Destination") : routeEndName
+            updated.routeEndLat = routeEndCoord?.latitude
+            updated.routeEndLon = routeEndCoord?.longitude
+            updated.routeTravelMode = routeTravelMode.rawValue
+            updated.routeSpeedMultiplier = routeSpeedMultiplier
+            updated.routeDistance = routeDistance
+            let effectiveSpeed = max(routeTravelMode.speed * routeSpeedMultiplier, 0.1)
+            updated.routeDuration = max(routeDuration > 0 ? routeDuration : (routeDistance / effectiveSpeed), 1.0)
+            updated.stopOnArrival = stopOnArrival
         }
-        updated.repeatRule = repeatRule
 
+        updated.repeatRule = repeatRule
         let calendar = Calendar.current
         let components = calendar.dateComponents([.hour, .minute], from: time)
         updated.hour = components.hour ?? 8
@@ -696,67 +1744,58 @@ struct ScheduledLocationEditor: View {
         } else {
             updated.oneOffDate = nil
         }
+        return updated
+    }
 
-        onSave(updated)
+    private func save() {
+        if action == .setLocation && !hasCoordinate {
+            UIApplication.shared.alert(body: String(localized: "Please select a location first."))
+            return
+        }
+        if action == .simulateRoute {
+            if isCalculatingRoute {
+                UIApplication.shared.alert(body: String(localized: "Please wait for route calculation to finish."))
+                return
+            }
+            guard routeStartCoord != nil, routeEndCoord != nil else {
+                UIApplication.shared.alert(body: String(localized: "Please select both a start point and a destination."))
+                return
+            }
+            guard routeCoordinates.count >= 2 else {
+                UIApplication.shared.alert(body: String(localized: "Please calculate a valid route before saving."))
+                return
+            }
+        }
+        if repeatRule == .weekly && weekdays.isEmpty {
+            UIApplication.shared.alert(body: String(localized: "Select at least one weekday."))
+            return
+        }
+        if repeatRule == .once && oneOffDate <= Date() {
+            UIApplication.shared.alert(body: String(localized: "Please choose a future date and time."))
+            return
+        }
+
+        let updated = buildDraftTask(isEnabledOverride: task?.isEnabled ?? true)
+        if updated.isEnabled {
+            let conflicts = ScheduleConflictDetector.conflicts(for: updated, against: existingTasks)
+            if !conflicts.isEmpty {
+                pendingSaveCandidate = updated
+                pendingSaveConflicts = conflicts
+                pendingSaveSuggestedStart = ScheduleConflictDetector.suggestedNextStart(
+                    for: updated,
+                    against: existingTasks
+                )
+                showSaveConflictDialog = true
+                return
+            }
+        }
+
+        commitSave(updated, disablingIDs: [])
+    }
+
+    private func commitSave(_ updated: ScheduledLocation, disablingIDs: [UUID]) {
+        let coordsToPersist: [CLLocationCoordinate2D]? = updated.action == .simulateRoute ? routeCoordinates : nil
+        onSave(updated, coordsToPersist, disablingIDs)
         dismiss()
-    }
-}
-
-// MARK: - Favorites picker
-
-private struct FavoriteEntry: Identifiable {
-    let id: Int
-    let name: String
-    let lat: Double
-    let lon: Double
-}
-
-private struct FavoriteLocationPicker: View {
-    @Environment(\.dismiss) private var dismiss
-    let onSelect: (FavoriteEntry) -> Void
-
-    private let entries: [FavoriteEntry]
-
-    init(onSelect: @escaping (FavoriteEntry) -> Void) {
-        self.onSelect = onSelect
-        self.entries = BookMarkRetrieve().enumerated().compactMap { index, bookmark in
-            guard let name = bookmark["name"] as? String,
-                  let lat = (bookmark["lat"] as? NSNumber)?.doubleValue,
-                  let lon = (bookmark["long"] as? NSNumber)?.doubleValue else { return nil }
-            return FavoriteEntry(id: index, name: name, lat: lat, lon: lon)
-        }
-    }
-
-    var body: some View {
-        NavigationView {
-            List {
-                if entries.isEmpty {
-                    Text("No Favorites Yet")
-                        .foregroundColor(.secondary)
-                } else {
-                    ForEach(entries) { entry in
-                        Button {
-                            onSelect(entry)
-                            dismiss()
-                        } label: {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(entry.name)
-                                    .foregroundColor(.primary)
-                                Text(String(format: "%.5f, %.5f", entry.lat, entry.lon))
-                                    .font(.caption)
-                                    .foregroundColor(.secondary)
-                            }
-                        }
-                    }
-                }
-            }
-            .navigationTitle("Favorites")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
-                }
-            }
-        }
     }
 }
