@@ -121,11 +121,13 @@ struct DaemonView: View {
             ToolbarItem(placement: .navigationBarTrailing) {
                 if !isEditing {
                     Button(action: {
-                        var error = DaemonClient.shared.removeItem(at: URL(fileURLWithPath: "/var/mobile/Documents/disabled.plist"))
-                        error = DaemonClient.shared.copy(from: URL(fileURLWithPath: "/var/db/com.apple.xpc.launchd/disabled.plist"), to: URL(fileURLWithPath: "/var/mobile/Documents/disabled.plist"))
-                        print(error)
-                        error = DaemonClient.shared.setPermission(url: URL(fileURLWithPath: "/var/mobile/Documents/disabled.plist"))
-                        manageSheet.toggle()
+                        do {
+                            try PlistService.shared.prepareDisabledPlistForEditing()
+                            manageSheet.toggle()
+                        } catch {
+                            sendLog("Failed to prepare disabled daemons plist: \(error.localizedDescription)")
+                            UIApplication.shared.alert(body: error.localizedDescription)
+                        }
                     }) {
                         Image(systemName: "list.bullet")
                             .resizable()
@@ -199,17 +201,12 @@ struct DaemonView: View {
     }
     
     private func getLabel(_ fileName: String) -> String? {
-        let plistURL = URL(fileURLWithPath: "/System/Library/LaunchDaemons/\(fileName).plist")
         do {
-            let data = try Data(contentsOf: plistURL)
-            let plist = try PropertyListSerialization.propertyList(from: data, format: nil)
-            if let dict = plist as? [String: Any], let label = dict["Label"] as? String {
-                return label
-            }
+            return try PlistService.shared.readDaemonLabel(forFileNamed: fileName)
         } catch {
             UIApplication.shared.alert(body: "Error reading plist: \(error)")
+            return nil
         }
-        return nil
     }
     
     private func toggleSelection(for SfileName: String) {
@@ -222,12 +219,9 @@ struct DaemonView: View {
     
     private func processNextDaemon() {
         guard let nextDaemon = toDisable.first else {
+            PlistService.shared.discardWorkingDisabledPlist()
             if cancelCount != initialcount {
-                DaemonClient.shared.removeItem(at: URL(fileURLWithPath: "/var/mobile/Documents/disabled.plist"))
                 UIApplication.shared.alert(title: "Done.", body: "Successfully disabled selected daemons. Please manually reboot your device now.", withButton: false)
-            }
-            else {
-                DaemonClient.shared.removeItem(at: URL(fileURLWithPath: "/var/mobile/Documents/disabled.plist"))
             }
             initialcount = 0
             cancelCount = 0
@@ -235,9 +229,14 @@ struct DaemonView: View {
         }
 
         UIApplication.shared.confirmAlert(title: "Are you sure you want to disable \(nextDaemon) ?", body: "You can still undo this action after by going to the manager icon.", onOK: {
-            daemonManagement(key: nextDaemon, value: true, plistPath: "/var/db/com.apple.xpc.launchd/disabled.plist")
-            toDisable.removeFirst()
-            processNextDaemon()
+            do {
+                try PlistService.shared.setDaemonDisabled(nextDaemon, disabled: true)
+                toDisable.removeFirst()
+                processNextDaemon()
+            } catch {
+                sendLog("Failed to disable daemon \(nextDaemon): \(error.localizedDescription)")
+                UIApplication.shared.alert(title: "Error", body: "Failed to disable \(nextDaemon): \(error.localizedDescription)", withButton: false)
+            }
         }, noCancel: false, onCancel: {
             cancelCount += 1
             toDisable.removeFirst()
