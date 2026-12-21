@@ -12,7 +12,6 @@ import AlertKit
 import AndromedaCore
 
 struct LocSimView: View {
-    @StateObject private var appSettings = AppSettings()
     @StateObject private var routeSimulator = RouteSimulator()
     @ObservedObject private var simState = LocSimManager.shared
     @ObservedObject private var scheduleManager = ScheduledLocationManager.shared

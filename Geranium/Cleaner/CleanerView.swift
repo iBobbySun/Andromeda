@@ -6,7 +6,7 @@
 import SwiftUI
 
 struct CleanerView: View {
-    @StateObject private var appSettings = AppSettings()
+    @EnvironmentObject private var appSettings: SettingsStore
     @State private var customPaths: [String] = UserDefaults.standard.stringArray(forKey: "savedPaths") ?? []
     // View Settings
     @State var defaultView: Bool = true
@@ -16,7 +16,7 @@ struct CleanerView: View {
     @State var customPathSheet: Bool = false
     @State var needHelpWithMyNotifs: Bool = false
     @State var storageAnalyzerSheet: Bool = false
-    @State var shouldIGetSizes = AppSettings().getSizes
+    @State var shouldIGetSizes = SettingsSnapshot.current().getSizes
     
     // User Selection
     @State var safari = false

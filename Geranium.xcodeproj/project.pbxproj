@@ -29,6 +29,8 @@
 		C0DE00030000000000000003 /* AndromedaCore in Frameworks */ = {isa = PBXBuildFile; productRef = C0DE00020000000000000002 /* AndromedaCore */; };
 		C0DE00040000000000000004 /* AndromedaCore in Frameworks */ = {isa = PBXBuildFile; productRef = C0DE00020000000000000002 /* AndromedaCore */; };
 		C0DE00060000000000000006 /* CoordTransform+App.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00050000000000000005 /* CoordTransform+App.swift */; };
+		C0DE10050000000000000005 /* SettingsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE10030000000000000003 /* SettingsStore.swift */; };
+		C0DE10060000000000000006 /* SettingsSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE10040000000000000004 /* SettingsSnapshot.swift */; };
 		C0DE00070000000000000007 /* CoordTransform+App.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00050000000000000005 /* CoordTransform+App.swift */; };
 		C0DE00090000000000000009 /* GPXDocumentPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00080000000000000008 /* GPXDocumentPicker.swift */; };
 		7989FD032B347EEA00FBAB8D /* LocSimView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7989FD022B347EEA00FBAB8D /* LocSimView.swift */; };
@@ -166,6 +168,8 @@
 		79FDECC82B878F4700B2DFB0 /* NotifHelp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotifHelp.swift; sourceTree = "<group>"; };
 		F82C58052E37790000F76DFA /* RouteSimulator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RouteSimulator.swift; sourceTree = "<group>"; };
 		C0DE00050000000000000005 /* CoordTransform+App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CoordTransform+App.swift"; sourceTree = "<group>"; };
+		C0DE10030000000000000003 /* SettingsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsStore.swift; sourceTree = "<group>"; };
+		C0DE10040000000000000004 /* SettingsSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsSnapshot.swift; sourceTree = "<group>"; };
 		C0DE00080000000000000008 /* GPXDocumentPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GPXDocumentPicker.swift; sourceTree = "<group>"; };
 		F82C58072E37790100F76DFA /* RouteSimView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RouteSimView.swift; sourceTree = "<group>"; };
 		FAA456D12B265FEA00FC7287 /* Geranium.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Geranium.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -335,6 +339,23 @@
 			name = Products;
 			sourceTree = "<group>";
 		};
+		C0DE10010000000000000001 /* Services */ = {
+			isa = PBXGroup;
+			children = (
+				C0DE10020000000000000002 /* Settings */,
+			);
+			path = Services;
+			sourceTree = "<group>";
+		};
+		C0DE10020000000000000002 /* Settings */ = {
+			isa = PBXGroup;
+			children = (
+				C0DE10030000000000000003 /* SettingsStore.swift */,
+				C0DE10040000000000000004 /* SettingsSnapshot.swift */,
+			);
+			path = Settings;
+			sourceTree = "<group>";
+		};
 		FAA456D32B265FEA00FC7287 /* Geranium */ = {
 			isa = PBXGroup;
 			children = (
@@ -342,6 +363,7 @@
 				FAA456D42B265FEA00FC7287 /* GeraniumApp.swift */,
 				FAA457042B2660AC00FC7287 /* Geranium-Bringing-Header.h */,
 				FAA457052B2661AD00FC7287 /* Libs */,
+				C0DE10010000000000000001 /* Services */,
 				793E3D6E2B37AA1300A72671 /* BetaChecker.swift */,
 				FAA456D62B265FEA00FC7287 /* ContentView.swift */,
 				FAA457262B26667E00FC7287 /* HomeView.swift */,
@@ -639,6 +661,8 @@
 				790301C72B3794FF0044E30A /* DaemonWelcomeView.swift in Sources */,
 				FAA457232B26654700FC7287 /* Addon.swift in Sources */,
 				C0DE00060000000000000006 /* CoordTransform+App.swift in Sources */,
+				C0DE10050000000000000005 /* SettingsStore.swift in Sources */,
+				C0DE10060000000000000006 /* SettingsSnapshot.swift in Sources */,
 				790301C52B3794480044E30A /* SettingsView.swift in Sources */,
 				79DF26992B31C90C005D81D2 /* WelcomeView.swift in Sources */,
 				7989FD032B347EEA00FBAB8D /* LocSimView.swift in Sources */,

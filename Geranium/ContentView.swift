@@ -8,7 +8,7 @@
 import SwiftUI
 
 struct ContentView: View {
-    @State var defaultTab = AppSettings().defaultTab
+    @State var defaultTab = SettingsSnapshot.current().defaultTab
     var body: some View {
         TabView(selection: $defaultTab) {
             HomeView()
