@@ -8,7 +8,7 @@
 import SwiftUI
 
 struct CustomPaths: View {
-    @State private var paths: [String] = UserDefaults.standard.stringArray(forKey: "savedPaths") ?? []
+    @State private var paths: [String] = CustomPathsStore.load()
     @State private var newPathName = ""
     @State private var isAddingPath = false
 
@@ -91,7 +91,7 @@ struct CustomPaths: View {
     }
 
     func savePaths() {
-        UserDefaults.standard.set(paths, forKey: "savedPaths")
+        CustomPathsStore.save(paths)
     }
 
     @ViewBuilder
