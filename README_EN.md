@@ -10,7 +10,7 @@
 [![iOS](https://img.shields.io/badge/iOS-15.0%2B-indigo.svg?style=for-the-badge&logo=apple)](https://github.com/iBobbySun/Andromeda)
 [![TrollStore](https://img.shields.io/badge/Requires-TrollStore-purple.svg?style=for-the-badge)](https://github.com/opa334/TrollStore)
 [![License](https://img.shields.io/badge/License-GPL--3.0-blue.svg?style=for-the-badge)](LICENSE.md)
-[![Version](https://img.shields.io/badge/Version-2.7.0-green.svg?style=for-the-badge)](https://github.com/iBobbySun/Andromeda/releases)
+[![Version](https://img.shields.io/badge/Version-2.7.1-green.svg?style=for-the-badge)](https://github.com/iBobbySun/Andromeda/releases)
 
 **Andromeda** is a powerful, modern iOS utility app featuring location simulation, route navigation, system cleaning, daemon management, and much more — all wrapped in a glassmorphism UI.
 
@@ -18,16 +18,22 @@
 
 ---
 
-## 🆕 What's New in v2.7.0
+## 🆕 What's New in v2.7.1
 
 For full release notes, see [CHANGELOG.md](CHANGELOG.md).
 
-- **🧱 Static Core Package `AndromedaCore` & 147 Automated Tests**: Extracted coordinate transforms, GPX parsing, schedule/conflict engines, route interpolation/simplification, batch import parsing, favorite models, Cleaner path planning, and plist coding into a UI-free static Swift Package (88 Swift tests), paired with shared `TestVectors/` and Objective-C host tests in `RootHelperTests/` (59 tests) to guarantee App ↔ daemon math parity.
-- **🧩 Full App, UI & RootHelper Modularization with Zero Swift Warnings**: Decoupled settings, storage, playback, Daemon v4 client, and plist services; split `ScheduledLocationsView`, `FavoritesView`, `RouteSimView`, and `LocSimView` with a unified `AppNavigationContainer`; split `RootHelper/main.m` into focused modules, aligned the Share Extension to iOS 15.0, cleared all Swift compiler warnings, and kept protocol v4 and on-disk formats 100% compatible.
-- **🛡️ Permission/Safety Hardening & UI Fixes**: Fixed the `GeraniumRootHelper` `daemonperm` decimal-`644` bug (now octal `0644`), real file command exit codes, and non-UTF-8 `strcmp` guard; hardened `PlistService` backup staging, ByeTime/DaemonMan error alerts, and Cleaner safe-path validation (with lazy container scanning); fixed bookmark index shifts, double GCJ-02 offsets, saved-route endpoint population, GPX destination CRS conversion, and iOS 15 stack navigation.
+- **📍 Scheduled Tasks & Route Fixes**: Fixed manual coordinates being double-converted in the scheduled editor, added comma-decimal input, and cancelled stale search callbacks; changing endpoints or travel mode now invalidates the old route, with explicit selection-version tracking replacing async suppression.
+- **🎮 Simulation Conflicts & State Sync**: Starting map-tap, joystick, favorite, bookmark, or App Profile simulation now stops conflicting local route playback and daemon-held simulation; fixed expired one-off tasks being re-enabled, catch-up stop state, and App Profiles Stop All.
+- **🛠️ Tooling & Cleaner Hardening**: ByeTime now reports preference restore failures; DaemonMan caches labels and fixes Cancel/Reset behavior; Cleaner adds case-insensitive, symlink-aware sensitive path checks; RootHelper uninstall/self-cleanup covers RootHide `.jbroot-*` paths; the share extension save flow is async-safe.
+- **🌐 Other**: Reinstalls the daemon when the helper fingerprint changes, tolerates malformed favorite entries, fixes language picker initialization, adds localization strings, and labels the storage estimate clearly.
 
 <details>
-<summary>Previous highlights in v2.6.11 / v2.6.10 / v2.6.9 / v2.6.8 / v2.6.7 / v2.6.6 / v2.6.5 / v2.6.4 / v2.6.3 / v2.6.2 / v2.6.0 (Scheduled Route Map / Live Speed / Batch Import / Scheduled Location / On-Map Route Controls / Sort / Markers / Start-Stop / China CRS Fix)</summary>
+<summary>Previous highlights in v2.7.0 / v2.6.11 / v2.6.10 / v2.6.9 / v2.6.8 / v2.6.7 / v2.6.6 / v2.6.5 / v2.6.4 / v2.6.3 / v2.6.2 / v2.6.0 (Refactoring / Static Core / 147 Tests / Scheduled Route Map / Live Speed / Batch Import / Scheduled Location / On-Map Route Controls / Sort / Markers / Start-Stop / China CRS Fix)</summary>
+
+- **v2.7.0**:
+  - **🧱 Static Core Package `AndromedaCore` & 147 Automated Tests**: Extracted coordinate transforms, GPX parsing, schedule/conflict engines, route interpolation/simplification, batch import parsing, favorite models, Cleaner path planning, and plist coding into a UI-free static Swift Package (88 Swift tests), paired with shared `TestVectors/` and Objective-C host tests in `RootHelperTests/` (59 tests).
+  - **🧩 Full App, UI & RootHelper Modularization with Zero Swift Warnings**: Decoupled settings, storage, playback, Daemon v4 client, and plist services; split `ScheduledLocationsView`, `FavoritesView`, `RouteSimView`, and `LocSimView` with a unified `AppNavigationContainer`; split `RootHelper/main.m` into focused modules, aligned the Share Extension to iOS 15.0, and kept protocol v4 and on-disk formats 100% compatible.
+  - **🛡️ Permission/Safety Hardening & UI Fixes**: Fixed the `GeraniumRootHelper` `daemonperm` permission bug and file exit codes/strcmp guard; hardened `PlistService` backup staging, ByeTime/DaemonMan error alerts, and Cleaner safe-path validation; fixed bookmark index shifts, double GCJ-02 offsets, saved-route endpoint population, and iOS 15 stack navigation.
 
 - **v2.6.11**:
   - **🗺️ Live Scheduled Route Map Overlay (Protocol v4)**: Displays the active scheduled route polyline, start/destination pins, and 1 Hz moving marker directly on the main map; upgrades the daemon to protocol v4 with seamless **Pause / Resume** support (zero-jump resume).
@@ -159,7 +165,7 @@ See [docs/USER_GUIDE.md](docs/USER_GUIDE.md) for the complete user guide (Simpli
 
 ### Steps
 
-1. Download the latest `Andromeda_v2.7.0.tipa` from the [**Releases**](https://github.com/iBobbySun/Andromeda/releases) page.
+1. Download the latest `Andromeda_v2.7.1.tipa` from the [**Releases**](https://github.com/iBobbySun/Andromeda/releases) page.
 2. Open **TrollStore** on your iPhone.
 3. Tap **+** and select the downloaded `.tipa` file.
 4. Tap **Install**.
