@@ -11,6 +11,7 @@ struct RouteSimSheet: View {
     @Binding var isPresented: Bool
 
     @ObservedObject private var savedRouteManager = SavedRouteManager.shared
+    @ObservedObject private var scheduleManager = ScheduledLocationManager.shared
 
     @State private var startText: String = ""
     @State private var endText: String = ""
@@ -63,6 +64,10 @@ struct RouteSimSheet: View {
                     if routeSimulator.isSimulating {
                         simulationStatusCard
                     } else {
+                        if let activeScheduled = scheduleManager.daemonStatus?.activeRoute {
+                            scheduledRouteStatusCard(activeScheduled)
+                        }
+
                         // MARK: - Start Point
                         locationCard(
                             title: String(localized: "Start Point"),
@@ -504,6 +509,120 @@ struct RouteSimSheet: View {
             )
         }
         .foregroundColor(.primary)
+        .padding(.horizontal)
+    }
+
+    // MARK: - Active Scheduled Route Card
+    private func scheduledRouteStatusCard(_ active: ScheduledLocationManager.ActiveDaemonRoute) -> some View {
+        VStack(spacing: 12) {
+            VStack(spacing: 8) {
+                HStack {
+                    Image(systemName: active.isPaused ? "pause.circle.fill" : "calendar.badge.clock")
+                        .foregroundColor(active.isPaused ? .orange : .teal)
+                    Text(active.taskName.isEmpty ? String(localized: "Scheduled Route") : active.taskName)
+                        .font(.headline)
+                        .lineLimit(1)
+                    Spacer()
+                    Text("\(Int((active.progress * 100).rounded()))%")
+                        .font(.title3)
+                        .fontWeight(.bold)
+                        .foregroundColor(active.isPaused ? .orange : .teal)
+                }
+
+                if !active.startName.isEmpty || !active.endName.isEmpty {
+                    HStack {
+                        Text("\(active.startName) → \(active.endName)")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                            .lineLimit(1)
+                        Spacer()
+                    }
+                }
+
+                ProgressView(value: active.progress)
+                    .progressViewStyle(LinearProgressViewStyle(tint: active.isPaused ? .orange : .teal))
+
+                HStack {
+                    Text(active.isPaused
+                         ? String(localized: "Paused")
+                         : String(format: String(localized: "Scheduled Route · %.1fx"), active.speedMultiplier))
+                        .font(.caption)
+                        .foregroundColor(active.isPaused ? .orange : .secondary)
+                    Spacer()
+                    if !active.isPaused {
+                        let eta = scheduleManager.projectedEndDate(for: active, atSpeedMultiplier: active.speedMultiplier)
+                        Text(String(format: String(localized: "ETA: %@"), ScheduledLocation.timeFormatter.string(from: eta)))
+                            .font(.caption.monospacedDigit())
+                            .foregroundColor(.secondary)
+                    }
+                }
+            }
+
+            HStack(spacing: 12) {
+                Button(action: {
+                    scheduleManager.toggleActiveDaemonRoutePause()
+                }) {
+                    HStack {
+                        Image(systemName: active.isPaused ? "play.fill" : "pause.fill")
+                        Text(active.isPaused ? String(localized: "Resume") : String(localized: "Pause"))
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 12)
+                    .background(
+                        RoundedRectangle(cornerRadius: 12)
+                            .fill(Color.orange)
+                    )
+                    .foregroundColor(.white)
+                    .font(.subheadline.weight(.semibold))
+                }
+
+                Button(action: {
+                    if let uuid = UUID(uuidString: active.taskID) {
+                        let coords = scheduleManager.loadRouteCoordinates(for: uuid)
+                        if coords.count >= 2 {
+                            routeSimulator.loadScheduledRoute(
+                                wgsCoords: coords,
+                                name: active.taskName.isEmpty ? String(localized: "Scheduled Route") : active.taskName,
+                                mode: active.resolvedTravelMode,
+                                speedMult: active.speedMultiplier
+                            )
+                            selectedMode = active.resolvedTravelMode
+                            speedMultiplier = min(max(active.speedMultiplier, 0.1), 10.0)
+                            routeReady = true
+                        }
+                    }
+                    scheduleManager.stopActiveDaemonRoute(stopSimulation: true)
+                    AlertKitAPI.present(
+                        title: String(localized: "Route Stopped"),
+                        icon: .done,
+                        style: .iOS17AppleMusic,
+                        haptic: .success
+                    )
+                }) {
+                    HStack {
+                        Image(systemName: "stop.fill")
+                        Text("Stop")
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 12)
+                    .background(
+                        RoundedRectangle(cornerRadius: 12)
+                            .fill(Color.red)
+                    )
+                    .foregroundColor(.white)
+                    .font(.subheadline.weight(.semibold))
+                }
+            }
+        }
+        .padding()
+        .background(
+            RoundedRectangle(cornerRadius: 16)
+                .fill(Color(UIColor.secondarySystemBackground))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 16)
+                .stroke((active.isPaused ? Color.orange : Color.teal).opacity(0.35), lineWidth: 1.5)
+        )
         .padding(.horizontal)
     }
 
@@ -1070,6 +1189,7 @@ private struct SavedRoutesPickerSheet: View {
     let onClose: () -> Void
 
     @ObservedObject private var savedRouteManager = SavedRouteManager.shared
+    @ObservedObject private var scheduleManager = ScheduledLocationManager.shared
     @State private var listEditMode: EditMode = .inactive
     @State private var routeBeingEdited: SavedRoute? = nil
 

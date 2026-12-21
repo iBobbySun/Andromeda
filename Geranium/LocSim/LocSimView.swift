@@ -31,10 +31,17 @@ struct LocSimView: View {
     @State private var isSearching: Bool = false
     @State private var mapRegion: MKCoordinateRegion? = nil
     @State private var lastRealMapCoordinate: CLLocationCoordinate2D? = nil
+    @State private var latestMapUserCoordinate: CLLocationCoordinate2D? = nil
 
     private var hasUnstartedPlannedRoute: Bool {
         !routeSimulator.isSimulating && (routeSimulator.hasLoadedRoute || routeSimulator.routePolyline != nil || !routeSimulator.allRoutePolylines.isEmpty)
     }
+
+    // Active scheduled route map overlay cache
+    @State private var cachedScheduledRouteTaskID: String? = nil
+    @State private var cachedScheduledRoutePolyline: MKPolyline? = nil
+    @State private var scheduledPolylineVersion: Int = 0
+    @State private var autoFramedScheduledTaskID: String? = nil
 
     // Joystick
     @State private var joystickActive: Bool = false
@@ -54,10 +61,57 @@ struct LocSimView: View {
 
     // Scheduled location
     @State private var showScheduledLocations: Bool = false
-    private let daemonStateSyncTimer = Timer.publish(every: 3, on: .main, in: .common).autoconnect()
+    @State private var daemonSyncTick: Int = 0
+    private let daemonStateSyncTimer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     private var effectiveIsSimulating: Bool {
         simState.isSimulating || scheduleManager.isDaemonHoldingSimulation
+    }
+
+    private var isShowingActiveScheduledRoute: Bool {
+        !routeSimulator.isSimulating
+            && scheduleManager.daemonStatus?.activeRoute != nil
+            && cachedScheduledRoutePolyline != nil
+    }
+
+    private var displayedRoutePolyline: MKPolyline? {
+        if routeSimulator.isSimulating {
+            return routeSimulator.routePolyline
+        }
+        if isShowingActiveScheduledRoute {
+            return cachedScheduledRoutePolyline
+        }
+        return routeSimulator.routePolyline
+    }
+
+    private var displayedAllRoutePolylines: [MKPolyline] {
+        if routeSimulator.isSimulating {
+            return routeSimulator.allRoutePolylines
+        }
+        if isShowingActiveScheduledRoute {
+            return cachedScheduledRoutePolyline.map { [$0] } ?? []
+        }
+        return routeSimulator.allRoutePolylines
+    }
+
+    private var displayedSelectedRouteIndex: Int {
+        isShowingActiveScheduledRoute ? 0 : routeSimulator.selectedRouteIndex
+    }
+
+    private var displayedMovingPosition: CLLocationCoordinate2D? {
+        if routeSimulator.isSimulating {
+            return routeSimulator.currentPosition
+        }
+        if let active = scheduleManager.daemonStatus?.activeRoute,
+           let lat = active.currentLatitude,
+           let lon = active.currentLongitude {
+            return CoordTransform.wgs84ToMap(CLLocationCoordinate2D(latitude: lat, longitude: lon))
+        }
+        return nil
+    }
+
+    private var displayedPolylineVersion: Int {
+        (routeSimulator.polylineVersion * 10_000) + (scheduledPolylineVersion * 2) + (isShowingActiveScheduledRoute ? 1 : 0)
     }
 
     var body: some View {
@@ -71,22 +125,27 @@ struct LocSimView: View {
             CustomMapView(
                 tappedCoordinate: $tappedCoordinate,
                 moveToRegion: $mapRegion,
-                routePolyline: routeSimulator.routePolyline,
-                allRoutePolylines: routeSimulator.allRoutePolylines,
-                selectedRouteIndex: routeSimulator.selectedRouteIndex,
-                movingPosition: routeSimulator.currentPosition,
-                polylineVersion: routeSimulator.polylineVersion,
+                routePolyline: displayedRoutePolyline,
+                allRoutePolylines: displayedAllRoutePolylines,
+                selectedRouteIndex: displayedSelectedRouteIndex,
+                movingPosition: displayedMovingPosition,
+                polylineVersion: displayedPolylineVersion,
                 onUserLocationUpdate: { mapCoord in
+                    latestMapUserCoordinate = mapCoord
                     if !LocSimManager.isSimulating && !scheduleManager.isDaemonHoldingSimulation {
                         lastRealMapCoordinate = mapCoord
+                        persistRealMapCoordinate(mapCoord)
                     }
                 }
             )
             .onAppear {
+                loadPersistedRealMapCoordinate()
                 locationManager.requestAlwaysAuthorization()
                 scheduleManager.resyncOnLaunch {
                     handleScheduledCatchUpIfNeeded()
+                    syncScheduledRouteOverlay()
                 }
+                syncScheduledRouteOverlay()
                 scheduleManager.setRouteSimulationActive(routeSimulator.isSimulating && scenePhase == .active)
             }
             .onChange(of: tappedCoordinate) { newCoord in
@@ -265,6 +324,48 @@ struct LocSimView: View {
                                     )
                                     .shadow(color: .black.opacity(0.15), radius: 8, x: 0, y: 3)
                             }
+                        } else if let activeScheduled = scheduleManager.daemonStatus?.activeRoute {
+                            HStack(spacing: 8) {
+                                mapCapsuleButton(
+                                    title: activeScheduled.isPaused ? "Resume" : "Pause",
+                                    icon: activeScheduled.isPaused ? "play.fill" : "pause.fill",
+                                    color: .orange
+                                ) {
+                                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                    scheduleManager.toggleActiveDaemonRoutePause()
+                                }
+
+                                mapCapsuleButton(
+                                    title: "Stop Route",
+                                    icon: "stop.fill",
+                                    color: .red
+                                ) {
+                                    stopScheduledRouteFromMap(activeScheduled)
+                                }
+
+                                Button(action: {
+                                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                    showScheduledLocations = true
+                                }) {
+                                    HStack(spacing: 4) {
+                                        Image(systemName: activeScheduled.isPaused ? "pause.circle.fill" : "calendar.badge.clock")
+                                            .font(.system(size: 11, weight: .semibold))
+                                            .foregroundColor(activeScheduled.isPaused ? .orange : .teal)
+                                        Text("\(Int((activeScheduled.progress * 100).rounded()))%")
+                                            .font(.system(size: 12, weight: .bold, design: .monospaced))
+                                            .foregroundColor(.primary)
+                                    }
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 9)
+                                    .background(.ultraThinMaterial)
+                                    .clipShape(Capsule())
+                                    .overlay(
+                                        Capsule()
+                                            .stroke(Color.white.opacity(0.25), lineWidth: 1)
+                                    )
+                                    .shadow(color: .black.opacity(0.15), radius: 8, x: 0, y: 3)
+                                }
+                            }
                         } else if routeSimulator.hasLoadedRoute || hasUnstartedPlannedRoute {
                             HStack(spacing: 8) {
                                 if routeSimulator.hasLoadedRoute {
@@ -308,7 +409,7 @@ struct LocSimView: View {
 
                     Spacer()
 
-                    Button(action: centerMapOnRealLocation) {
+                    Button(action: centerMapOnCurrentLocation) {
                         Image(systemName: "location.fill")
                             .font(.system(size: 18, weight: .semibold))
                             .foregroundColor(.blue)
@@ -394,28 +495,38 @@ struct LocSimView: View {
                 currentLat: lat,
                 currentLong: long,
                 hasActiveLocation: hasActiveLocation,
-                currentAltitude: Double(altitude) ?? 0.0
+                currentAltitude: Double(altitude) ?? 0.0,
+                onShowRouteOnMap: { task in
+                    showScheduledTaskOnMap(task)
+                },
+                onFocusActiveRoute: {
+                    focusActiveScheduledRouteOnMap()
+                }
             )
         }
         .onChange(of: showScheduledLocations) { presented in
             if !presented {
                 scheduleManager.loadDaemonState()
+                syncScheduledRouteOverlay()
             }
         }
-        .onChange(of: effectiveIsSimulating) { simulating in
-            if !simulating {
-                lastRealMapCoordinate = nil
-            }
+        .onChange(of: scheduleManager.daemonStatus?.activeRoute?.taskID) { _ in
+            syncScheduledRouteOverlay()
         }
         .onReceive(daemonStateSyncTimer) { _ in
-            if scenePhase == .active {
+            guard scenePhase == .active else { return }
+            daemonSyncTick += 1
+            let hasActiveRoute = scheduleManager.daemonStatus?.activeRoute != nil
+            if hasActiveRoute || daemonSyncTick % 3 == 0 {
                 scheduleManager.loadDaemonState()
+                syncScheduledRouteOverlay()
             }
         }
         .onChange(of: scenePhase) { phase in
             if phase == .active {
                 scheduleManager.resyncOnLaunch {
                     handleScheduledCatchUpIfNeeded()
+                    syncScheduledRouteOverlay()
                 }
                 scheduleManager.setRouteSimulationActive(routeSimulator.isSimulating)
             } else {
@@ -690,8 +801,8 @@ struct LocSimView: View {
         }
         joystickActive = false
         hasActiveLocation = false
-        lastRealMapCoordinate = nil
         cancelTimer()
+        syncScheduledRouteOverlay()
         AlertKitAPI.present(
             title: String(localized: "Stopped!"),
             icon: .done,
@@ -749,13 +860,111 @@ struct LocSimView: View {
         routeSimulator.stopSimulation()
         joystickActive = false
         hasActiveLocation = false
-        lastRealMapCoordinate = nil
+        syncScheduledRouteOverlay()
         AlertKitAPI.present(
             title: String(localized: "Route Stopped"),
             icon: .done,
             style: .iOS17AppleMusic,
             haptic: .success
         )
+    }
+
+    private func stopScheduledRouteFromMap(_ active: ScheduledLocationManager.ActiveDaemonRoute) {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        if let uuid = UUID(uuidString: active.taskID) {
+            let coords = scheduleManager.loadRouteCoordinates(for: uuid)
+            if coords.count >= 2 {
+                let matchedTask = scheduleManager.tasks.first(where: { $0.id == uuid })
+                let displayName = active.taskName.isEmpty
+                    ? (matchedTask?.name ?? String(localized: "Scheduled Route"))
+                    : active.taskName
+                routeSimulator.loadScheduledRoute(
+                    wgsCoords: coords,
+                    name: displayName,
+                    mode: active.resolvedTravelMode,
+                    speedMult: active.speedMultiplier
+                )
+            }
+        }
+        scheduleManager.stopActiveDaemonRoute(stopSimulation: true)
+        joystickActive = false
+        hasActiveLocation = false
+        cancelTimer()
+        syncScheduledRouteOverlay()
+        AlertKitAPI.present(
+            title: String(localized: "Route Stopped"),
+            icon: .done,
+            style: .iOS17AppleMusic,
+            haptic: .success
+        )
+    }
+
+    private func showScheduledTaskOnMap(_ task: ScheduledLocation) {
+        let coords = scheduleManager.loadRouteCoordinates(for: task.id)
+        guard coords.count >= 2 else { return }
+        routeSimulator.loadScheduledRoute(
+            wgsCoords: coords,
+            name: task.name,
+            mode: task.resolvedTravelMode,
+            speedMult: task.resolvedSpeedMultiplier
+        )
+        showScheduledLocations = false
+        if let polyline = routeSimulator.routePolyline {
+            frameMapToPolyline(polyline)
+        }
+    }
+
+    private func focusActiveScheduledRouteOnMap() {
+        showScheduledLocations = false
+        syncScheduledRouteOverlay()
+        if let polyline = cachedScheduledRoutePolyline {
+            frameMapToPolyline(polyline)
+        } else if let moving = displayedMovingPosition {
+            mapRegion = MKCoordinateRegion(
+                center: moving,
+                span: MKCoordinateSpan(latitudeDelta: 0.01, longitudeDelta: 0.01)
+            )
+        }
+    }
+
+    private func frameMapToPolyline(_ polyline: MKPolyline) {
+        let rect = polyline.boundingMapRect
+        let padded = rect.insetBy(
+            dx: -max(rect.size.width * 0.2, 2000),
+            dy: -max(rect.size.height * 0.2, 2000)
+        )
+        mapRegion = MKCoordinateRegion(padded)
+    }
+
+    private func syncScheduledRouteOverlay() {
+        guard let active = scheduleManager.daemonStatus?.activeRoute else {
+            if cachedScheduledRouteTaskID != nil || cachedScheduledRoutePolyline != nil {
+                cachedScheduledRouteTaskID = nil
+                cachedScheduledRoutePolyline = nil
+                autoFramedScheduledTaskID = nil
+                scheduledPolylineVersion += 1
+            }
+            return
+        }
+
+        if cachedScheduledRouteTaskID == active.taskID, cachedScheduledRoutePolyline != nil {
+            return
+        }
+
+        guard let uuid = UUID(uuidString: active.taskID) else { return }
+        let wgsCoords = scheduleManager.loadRouteCoordinates(for: uuid)
+        guard wgsCoords.count >= 2 else { return }
+
+        var mapCoords = wgsCoords.map { CoordTransform.wgs84ToMap($0) }
+        let polyline = MKPolyline(coordinates: &mapCoords, count: mapCoords.count)
+        cachedScheduledRouteTaskID = active.taskID
+        cachedScheduledRoutePolyline = polyline
+        scheduledPolylineVersion += 1
+
+        if autoFramedScheduledTaskID != active.taskID && !routeSimulator.isSimulating {
+            autoFramedScheduledTaskID = active.taskID
+            frameMapToPolyline(polyline)
+        }
     }
 
     private func clearPlannedRoute() {
@@ -769,29 +978,85 @@ struct LocSimView: View {
         )
     }
 
-    private func centerMapOnRealLocation() {
+    private func centerMapOnCurrentLocation() {
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
         let span = MKCoordinateSpan(latitudeDelta: 0.01, longitudeDelta: 0.01)
 
-        if !effectiveIsSimulating {
-            if let coord = lastRealMapCoordinate {
-                mapRegion = MKCoordinateRegion(center: coord, span: span)
-            } else if let wgs = locationManager.location?.coordinate,
-                      CLLocationCoordinate2DIsValid(wgs),
-                      (wgs.latitude != 0 || wgs.longitude != 0) {
-                let mapCoord = CoordTransform.wgs84ToMap(wgs)
-                lastRealMapCoordinate = mapCoord
-                mapRegion = MKCoordinateRegion(center: mapCoord, span: span)
-            } else {
-                locationManager.requestWhenInUseAuthorization()
-                UIApplication.shared.alert(body: String(localized: "Unable to get current GPS location. Please check Location Services permission."))
+        // 1. Active route or scheduled route -> follow current moving position.
+        if let moving = displayedMovingPosition,
+           CLLocationCoordinate2DIsValid(moving),
+           (moving.latitude != 0 || moving.longitude != 0) {
+            mapRegion = MKCoordinateRegion(center: moving, span: span)
+            return
+        }
+
+        // 2. Single-point simulation or daemon holding a simulated location -> center on active simulated dot.
+        if effectiveIsSimulating {
+            if let dot = latestMapUserCoordinate {
+                mapRegion = MKCoordinateRegion(center: dot, span: span)
+                return
             }
-        } else {
-            if let coord = lastRealMapCoordinate {
-                mapRegion = MKCoordinateRegion(center: coord, span: span)
-            } else {
-                UIApplication.shared.alert(body: String(localized: "Cannot read real GPS while simulation is active. Stop simulation first to refresh real GPS."))
+            if let lastSim = simState.lastSimulatedLocation?.coordinate,
+               CLLocationCoordinate2DIsValid(lastSim),
+               (lastSim.latitude != 0 || lastSim.longitude != 0) {
+                mapRegion = MKCoordinateRegion(center: CoordTransform.wgs84ToMap(lastSim), span: span)
+                return
             }
+            if let daemonCoord = scheduleManager.lastDaemonSimulatedCoordinate,
+               CLLocationCoordinate2DIsValid(daemonCoord),
+               (daemonCoord.latitude != 0 || daemonCoord.longitude != 0) {
+                mapRegion = MKCoordinateRegion(center: CoordTransform.wgs84ToMap(daemonCoord), span: span)
+                return
+            }
+            if let cachedReal = lastRealMapCoordinate {
+                mapRegion = MKCoordinateRegion(center: cachedReal, span: span)
+                return
+            }
+        }
+
+        // 3. Not simulating -> center on real GPS.
+        if let dot = latestMapUserCoordinate {
+            mapRegion = MKCoordinateRegion(center: dot, span: span)
+            return
+        }
+        if let cachedReal = lastRealMapCoordinate {
+            mapRegion = MKCoordinateRegion(center: cachedReal, span: span)
+            return
+        }
+        if let wgs = locationManager.location?.coordinate,
+           CLLocationCoordinate2DIsValid(wgs),
+           (wgs.latitude != 0 || wgs.longitude != 0) {
+            let mapCoord = CoordTransform.wgs84ToMap(wgs)
+            lastRealMapCoordinate = mapCoord
+            persistRealMapCoordinate(mapCoord)
+            mapRegion = MKCoordinateRegion(center: mapCoord, span: span)
+            return
+        }
+
+        locationManager.requestWhenInUseAuthorization()
+        UIApplication.shared.alert(
+            title: String(localized: "Notice"),
+            body: String(localized: "Unable to get current GPS location. Please check Location Services permission.")
+        )
+    }
+
+    private func persistRealMapCoordinate(_ coord: CLLocationCoordinate2D) {
+        let defaults = UserDefaults(suiteName: sharedUserDefaultsSuiteName)
+        defaults?.set(coord.latitude, forKey: "locsim_last_real_map_lat")
+        defaults?.set(coord.longitude, forKey: "locsim_last_real_map_lon")
+    }
+
+    private func loadPersistedRealMapCoordinate() {
+        guard lastRealMapCoordinate == nil else { return }
+        let defaults = UserDefaults(suiteName: sharedUserDefaultsSuiteName)
+        guard let savedLat = defaults?.object(forKey: "locsim_last_real_map_lat") as? Double,
+              let savedLon = defaults?.object(forKey: "locsim_last_real_map_lon") as? Double,
+              (savedLat != 0 || savedLon != 0) else {
+            return
+        }
+        let coord = CLLocationCoordinate2D(latitude: savedLat, longitude: savedLon)
+        if CLLocationCoordinate2DIsValid(coord) {
+            lastRealMapCoordinate = coord
         }
     }
 

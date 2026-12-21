@@ -16,6 +16,8 @@ struct ScheduledLocationsView: View {
     var currentLong: Double
     var hasActiveLocation: Bool
     var currentAltitude: Double = 0
+    var onShowRouteOnMap: ((ScheduledLocation) -> Void)? = nil
+    var onFocusActiveRoute: (() -> Void)? = nil
 
     @ObservedObject private var manager = ScheduledLocationManager.shared
 
@@ -46,7 +48,13 @@ struct ScheduledLocationsView: View {
     @State private var activeSpeedTaskID: String = ""
     @State private var isDraggingActiveSpeed: Bool = false
 
-    private let stateRefreshTimer = Timer.publish(every: 2, on: .main, in: .common).autoconnect()
+    private let stateRefreshTimer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
+
+    private static let heartbeatTimeFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "HH:mm:ss"
+        return formatter
+    }()
 
     var body: some View {
         NavigationView {
@@ -248,16 +256,24 @@ struct ScheduledLocationsView: View {
         Section(header: Text("Active Scheduled Route")) {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
-                    Image(systemName: "location.north.line.fill")
-                        .foregroundColor(.green)
+                    Image(systemName: active.isPaused ? "pause.circle.fill" : "location.north.line.fill")
+                        .foregroundColor(active.isPaused ? .orange : .green)
                     Text(active.taskName.isEmpty ? String(localized: "Scheduled Route") : active.taskName)
                         .font(.subheadline)
                         .fontWeight(.semibold)
+                    if active.isPaused {
+                        Text("Paused")
+                            .font(.system(size: 10, weight: .semibold))
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(Capsule().fill(Color.orange.opacity(0.18)))
+                            .foregroundColor(.orange)
+                    }
                     Spacer()
                     Text("\(Int((active.progress * 100).rounded()))%")
                         .font(.caption.monospacedDigit())
                         .fontWeight(.bold)
-                        .foregroundColor(.green)
+                        .foregroundColor(active.isPaused ? .orange : .green)
                 }
 
                 if !active.startName.isEmpty || !active.endName.isEmpty {
@@ -268,7 +284,7 @@ struct ScheduledLocationsView: View {
                 }
 
                 ProgressView(value: active.progress)
-                    .progressViewStyle(LinearProgressViewStyle(tint: .green))
+                    .progressViewStyle(LinearProgressViewStyle(tint: active.isPaused ? .orange : .green))
 
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
@@ -328,18 +344,50 @@ struct ScheduledLocationsView: View {
                 }
 
                 HStack {
-                    Text(String(
-                        format: String(localized: "ETA: %@"),
-                        ScheduledLocation.timeFormatter.string(from: projectedEnd)
-                    ))
-                    .font(.caption.monospacedDigit())
-                    .foregroundColor(.secondary)
+                    if active.isPaused {
+                        Text("Paused")
+                            .font(.caption)
+                            .foregroundColor(.orange)
+                    } else {
+                        Text(String(
+                            format: String(localized: "ETA: %@"),
+                            ScheduledLocation.timeFormatter.string(from: projectedEnd)
+                        ))
+                        .font(.caption.monospacedDigit())
+                        .foregroundColor(.secondary)
+                    }
                     Spacer()
+                    if let onFocusActiveRoute = onFocusActiveRoute {
+                        Button {
+                            onFocusActiveRoute()
+                        } label: {
+                            Label("View on Map", systemImage: "map")
+                                .font(.caption.weight(.medium))
+                        }
+                        .buttonStyle(.borderless)
+                    }
+                }
+
+                HStack(spacing: 10) {
+                    Button {
+                        manager.toggleActiveDaemonRoutePause()
+                    } label: {
+                        Label(
+                            active.isPaused ? "Resume" : "Pause",
+                            systemImage: active.isPaused ? "play.fill" : "pause.fill"
+                        )
+                        .font(.caption.weight(.semibold))
+                        .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(.orange)
+
                     Button(role: .destructive) {
                         manager.stopActiveDaemonRoute(stopSimulation: true)
                     } label: {
                         Label("Stop", systemImage: "stop.fill")
                             .font(.caption.weight(.semibold))
+                            .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.bordered)
                     .tint(.red)
@@ -404,35 +452,32 @@ struct ScheduledLocationsView: View {
                 }
             }
 
-            if let testTask = manager.tasks.first(where: { $0.isEnabled && $0.action == .setLocation }) {
-                Button {
-                    let code = RootHelper.setSimulatedLocationFromDaemon(
-                        latitude: testTask.latitude,
-                        longitude: testTask.longitude,
-                        altitude: testTask.altitude
-                    )
-                    if code == 0 {
-                        UIApplication.shared.alert(
-                            title: String(localized: "Daemon test started"),
-                            body: String(
-                                format: String(localized: "The root helper set the simulated location to %@. If the location does not change, check daemon.log in /var/mobile/Library/Andromeda."),
-                                testTask.name
-                            )
-                        )
-                    } else {
-                        UIApplication.shared.alert(
-                            title: String(localized: "Daemon test failed"),
-                            body: String(
-                                format: String(localized: "Root helper exited with code %d. See daemon.log in /var/mobile/Library/Andromeda."),
-                                code
-                            )
-                        )
-                    }
-                } label: {
-                    Label("Test Daemon Now", systemImage: "bolt.horizontal.circle")
+            if let info = manager.daemonHeartbeatInfo {
+                HStack(spacing: 8) {
+                    Image(systemName: manager.daemonHeartbeatFresh ? "waveform.path.ecg" : "clock.arrow.circlepath")
+                        .font(.caption)
+                        .foregroundColor(manager.daemonHeartbeatFresh ? .green : .secondary)
+                    Text(daemonHeartbeatSummary(info))
+                        .font(.caption.monospacedDigit())
+                        .foregroundColor(.secondary)
                 }
             }
         }
+    }
+
+    private func daemonHeartbeatSummary(_ info: ScheduledLocationManager.DaemonHeartbeatInfo) -> String {
+        var parts: [String] = []
+        if let pid = info.pid {
+            parts.append("PID \(pid)")
+        }
+        parts.append("v\(info.protocolVersion)")
+        if let ts = info.timestamp {
+            parts.append(String(
+                format: String(localized: "Heartbeat %@"),
+                Self.heartbeatTimeFormatter.string(from: ts)
+            ))
+        }
+        return parts.joined(separator: " · ")
     }
 
     // MARK: - Rows
@@ -448,12 +493,13 @@ struct ScheduledLocationsView: View {
                         .font(.headline)
 
                     if isRunning {
-                        Text("Running")
+                        let isPaused = manager.daemonStatus?.activeRoute?.isPaused == true
+                        Text(isPaused ? "Paused" : "Running")
                             .font(.system(size: 10, weight: .semibold))
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
-                            .background(Capsule().fill(Color.green.opacity(0.18)))
-                            .foregroundColor(.green)
+                            .background(Capsule().fill((isPaused ? Color.orange : Color.green).opacity(0.18)))
+                            .foregroundColor(isPaused ? .orange : .green)
                     }
 
                     if hasConflict {
@@ -560,8 +606,31 @@ struct ScheduledLocationsView: View {
                 Label("Edit", systemImage: "pencil")
             }
             .tint(.blue)
+            if task.action == .simulateRoute {
+                Button {
+                    if isRunning {
+                        onFocusActiveRoute?()
+                    } else {
+                        onShowRouteOnMap?(task)
+                    }
+                } label: {
+                    Label("Show on Map", systemImage: "map")
+                }
+                .tint(.teal)
+            }
         }
         .contextMenu {
+            if task.action == .simulateRoute {
+                Button {
+                    if isRunning {
+                        onFocusActiveRoute?()
+                    } else {
+                        onShowRouteOnMap?(task)
+                    }
+                } label: {
+                    Label("Show on Map", systemImage: "map")
+                }
+            }
             Button {
                 activeSheet = .edit(task)
             } label: {

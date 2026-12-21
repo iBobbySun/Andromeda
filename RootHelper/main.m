@@ -19,7 +19,7 @@
 #include <unistd.h>
 @import Foundation;
 
-#define kAndromedaSchedulerProtocolVersion 3
+#define kAndromedaSchedulerProtocolVersion 4
 
 // ---------------------------------------------------------------------------
 // Andromeda scheduled-location LaunchDaemon support.
@@ -641,6 +641,7 @@ static double SCHHaversineMeters(double lat1, double lon1, double lat2, double l
 @property (nonatomic, assign) double speedMultiplier;
 @property (nonatomic, assign) double altitude;
 @property (nonatomic, assign) BOOL stopOnArrival;
+@property (nonatomic, assign) BOOL isPaused;
 @property (nonatomic, assign) NSUInteger pointCount;
 @property (nonatomic, assign) double totalDistance;
 @property (nonatomic, assign) double traveledDistance;
@@ -650,6 +651,7 @@ static double SCHHaversineMeters(double lat1, double lon1, double lat2, double l
 - (CLLocationCoordinate2D)coordinateAtDistance:(double)targetDist outProgress:(double*)outProgress outFinished:(BOOL*)outFinished;
 - (CLLocationCoordinate2D)advanceToDate:(NSDate*)now outProgress:(double*)outProgress outFinished:(BOOL*)outFinished;
 - (void)updateSpeedMps:(double)newSpeedMps multiplier:(double)newMultiplier atDate:(NSDate*)now;
+- (void)setPaused:(BOOL)paused atDate:(NSDate*)now;
 - (NSTimeInterval)remainingDuration;
 @end
 
@@ -785,7 +787,7 @@ static double SCHHaversineMeters(double lat1, double lon1, double lat2, double l
 
 - (CLLocationCoordinate2D)advanceToDate:(NSDate*)now outProgress:(double*)outProgress outFinished:(BOOL*)outFinished
 {
-	if (self.lastStepAt != nil) {
+	if (!self.isPaused && self.lastStepAt != nil) {
 		NSTimeInterval dt = [now timeIntervalSinceDate:self.lastStepAt];
 		if (dt > 0.0) {
 			self.traveledDistance += dt * MAX(self.speedMps, 0.1);
@@ -797,7 +799,7 @@ static double SCHHaversineMeters(double lat1, double lon1, double lat2, double l
 
 - (void)updateSpeedMps:(double)newSpeedMps multiplier:(double)newMultiplier atDate:(NSDate*)now
 {
-	if (self.lastStepAt != nil) {
+	if (!self.isPaused && self.lastStepAt != nil) {
 		NSTimeInterval dt = [now timeIntervalSinceDate:self.lastStepAt];
 		if (dt > 0.0) {
 			self.traveledDistance += dt * MAX(self.speedMps, 0.1);
@@ -807,6 +809,27 @@ static double SCHHaversineMeters(double lat1, double lon1, double lat2, double l
 	self.speedMps = MAX(newSpeedMps, 0.1);
 	if (newMultiplier > 0.0) {
 		self.speedMultiplier = MIN(MAX(newMultiplier, 0.1), 10.0);
+	}
+}
+
+- (void)setPaused:(BOOL)paused atDate:(NSDate*)now
+{
+	if (paused == self.isPaused) {
+		self.lastStepAt = now;
+		return;
+	}
+	if (paused) {
+		if (self.lastStepAt != nil) {
+			NSTimeInterval dt = [now timeIntervalSinceDate:self.lastStepAt];
+			if (dt > 0.0) {
+				self.traveledDistance += dt * MAX(self.speedMps, 0.1);
+			}
+		}
+		self.isPaused = YES;
+		self.lastStepAt = now;
+	} else {
+		self.isPaused = NO;
+		self.lastStepAt = now;
 	}
 }
 
@@ -851,6 +874,7 @@ static NSDictionary* SCHActiveRouteDictionary(SCHActiveRoute* route, double prog
 		@"traveledDistance": @(MIN(route.totalDistance, MAX(0.0, route.traveledDistance))),
 		@"totalDistance": @(MAX(route.totalDistance, 0.0)),
 		@"stopOnArrival": @(route.stopOnArrival),
+		@"isPaused": @(route.isPaused),
 		@"latitude": @(lat),
 		@"longitude": @(lon)
 	};
@@ -881,7 +905,8 @@ static void SCHClearActiveRoute(NSMutableDictionary* state, BOOL stopSim, NSStri
 static void SCHPersistActiveRouteState(SCHActiveRoute* route, double progress, double lat, double lon, BOOL forceWrite)
 {
 	time_t nowSec = time(NULL);
-	if (!forceWrite && (nowSec - gLastActiveRouteWrite) < 2) {
+	time_t minInterval = route.isPaused ? 3 : 1;
+	if (!forceWrite && (nowSec - gLastActiveRouteWrite) < minInterval) {
 		return;
 	}
 	NSMutableDictionary* state = SCHReadState();
@@ -899,6 +924,7 @@ static BOOL SCHStartRouteTaskWithOverrides(
 	double initialTraveledDistanceOverride,
 	double speedMpsOverride,
 	double speedMultiplierOverride,
+	BOOL initialPaused,
 	NSString** outSummary
 )
 {
@@ -962,6 +988,7 @@ static BOOL SCHStartRouteTaskWithOverrides(
 	route.speedMultiplier = speedMultiplier;
 	route.altitude = altitude;
 	route.stopOnArrival = stopOnArrival;
+	route.isPaused = initialPaused;
 	route.traveledDistance = initialTraveledDistanceOverride >= 0.0
 		? initialTraveledDistanceOverride
 		: MAX(0.0, elapsedSinceStart) * speedMps;
@@ -1005,7 +1032,7 @@ static BOOL SCHStartRouteTaskWithOverrides(
 
 static BOOL SCHStartRouteTask(NSDictionary* task, NSDate* candidate, NSDate* now, NSMutableDictionary* state, NSString** outSummary)
 {
-	return SCHStartRouteTaskWithOverrides(task, candidate, now, state, -1.0, 0.0, 0.0, outSummary);
+	return SCHStartRouteTaskWithOverrides(task, candidate, now, state, -1.0, 0.0, 0.0, NO, outSummary);
 }
 
 static void SCHConsumeRouteControl(void)
@@ -1048,6 +1075,14 @@ static void SCHConsumeRouteControl(void)
 		changed = YES;
 	}
 
+	if ([cmd[@"paused"] isKindOfClass:[NSNumber class]]) {
+		BOOL newPaused = [cmd[@"paused"] boolValue];
+		if (newPaused != route.isPaused) {
+			[route setPaused:newPaused atDate:now];
+			changed = YES;
+		}
+	}
+
 	if ([cmd[@"taskName"] isKindOfClass:[NSString class]]) {
 		NSString* newName = [cmd[@"taskName"] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
 		if (newName.length > 0) {
@@ -1061,10 +1096,11 @@ static void SCHConsumeRouteControl(void)
 			? MIN(1.0, MAX(0.0, route.traveledDistance / route.totalDistance))
 			: 0.0;
 		SCHPersistActiveRouteState(route, progress, route.lastLatitude, route.lastLongitude, YES);
-		SCHLog([NSString stringWithFormat:@"Updated active route (%@): speed=%.1fx (%.2f m/s) stopOnArrival=%@",
+		SCHLog([NSString stringWithFormat:@"Updated active route (%@): speed=%.1fx (%.2f m/s) paused=%@ stopOnArrival=%@",
 			route.taskName ?: @"(unnamed)",
 			route.speedMultiplier,
 			route.speedMps,
+			route.isPaused ? @"YES" : @"NO",
 			route.stopOnArrival ? @"YES" : @"NO"]);
 	}
 }
@@ -1081,6 +1117,15 @@ static void SCHStepActiveRoute(void)
 	if (SCHAppRouteSimulationActive()) {
 		NSMutableDictionary* state = SCHReadState();
 		SCHClearActiveRoute(state, NO, [NSString stringWithFormat:@"Yielded active route (%@): app foreground route replay active", route.taskName ?: @"(unnamed)"], YES);
+		return;
+	}
+
+	if (route.isPaused) {
+		route.lastStepAt = [NSDate date];
+		double pausedProgress = route.totalDistance > 0.0
+			? MIN(1.0, MAX(0.0, route.traveledDistance / route.totalDistance))
+			: 0.0;
+		SCHPersistActiveRouteState(route, pausedProgress, route.lastLatitude, route.lastLongitude, NO);
 		return;
 	}
 
@@ -1164,14 +1209,19 @@ static void SCHRestoreActiveRouteIfNeeded(void)
 	NSDate* now = [NSDate date];
 	double savedSpeedMps = [saved[@"speedMps"] isKindOfClass:[NSNumber class]] ? [saved[@"speedMps"] doubleValue] : 0.0;
 	double savedSpeedMult = [saved[@"speedMultiplier"] isKindOfClass:[NSNumber class]] ? [saved[@"speedMultiplier"] doubleValue] : 0.0;
+	BOOL savedPaused = [saved[@"isPaused"] isKindOfClass:[NSNumber class]] ? [saved[@"isPaused"] boolValue] : NO;
 	double initialTraveled = -1.0;
 
 	if ([saved[@"traveledDistance"] isKindOfClass:[NSNumber class]]) {
 		double savedTraveled = MAX(0.0, [saved[@"traveledDistance"] doubleValue]);
-		NSDate* savedUpdatedAt = SCHDateFromISO(saved[@"updatedAt"]);
-		double effectiveSpeed = savedSpeedMps > 0.0 ? savedSpeedMps : MAX([matchingTask[@"routeSpeedMps"] doubleValue], 0.1);
-		NSTimeInterval extraElapsed = savedUpdatedAt ? MAX(0.0, [now timeIntervalSinceDate:savedUpdatedAt]) : 0.0;
-		initialTraveled = savedTraveled + extraElapsed * effectiveSpeed;
+		if (savedPaused) {
+			initialTraveled = savedTraveled;
+		} else {
+			NSDate* savedUpdatedAt = SCHDateFromISO(saved[@"updatedAt"]);
+			double effectiveSpeed = savedSpeedMps > 0.0 ? savedSpeedMps : MAX([matchingTask[@"routeSpeedMps"] doubleValue], 0.1);
+			NSTimeInterval extraElapsed = savedUpdatedAt ? MAX(0.0, [now timeIntervalSinceDate:savedUpdatedAt]) : 0.0;
+			initialTraveled = savedTraveled + extraElapsed * effectiveSpeed;
+		}
 		double savedTotal = [saved[@"totalDistance"] isKindOfClass:[NSNumber class]] ? [saved[@"totalDistance"] doubleValue] : 0.0;
 		if (savedTotal > 0.0 && initialTraveled >= savedTotal) {
 			SCHClearActiveRoute(state, NO, @"Cleared expired active route on daemon startup", YES);
@@ -1186,7 +1236,7 @@ static void SCHRestoreActiveRouteIfNeeded(void)
 	}
 
 	NSString* summary = nil;
-	if (SCHStartRouteTaskWithOverrides(matchingTask, startedAt, now, state, initialTraveled, savedSpeedMps, savedSpeedMult, &summary)) {
+	if (SCHStartRouteTaskWithOverrides(matchingTask, startedAt, now, state, initialTraveled, savedSpeedMps, savedSpeedMult, savedPaused, &summary)) {
 		if (summary) SCHLog(summary);
 		SCHWriteState(state);
 	} else {
@@ -1385,7 +1435,7 @@ static time_t SCHFileMtime(NSString* path)
 // never needs to be regenerated. Sleeps 1s while replaying a route and 5s when idle.
 static int SCHDoSchedulerLoop(NSString* label)
 {
-	SCHLog(@"schedulerloop: started (protocol v3)");
+	SCHLog(@"schedulerloop: started (protocol v4)");
 	SCHRestoreActiveRouteIfNeeded();
 
 	int tick = 0;

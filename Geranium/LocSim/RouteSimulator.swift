@@ -230,6 +230,22 @@ class RouteSimulator: NSObject, ObservableObject, CLLocationManagerDelegate {
         )
     }
 
+    func loadScheduledRoute(
+        wgsCoords: [CLLocationCoordinate2D],
+        name: String,
+        mode: TravelMode,
+        speedMult: Double
+    ) {
+        guard wgsCoords.count >= 2 else { return }
+        applyWgs84Route(
+            wgsCoords: wgsCoords,
+            name: name,
+            sourceType: .appleMaps,
+            mode: mode,
+            speedMult: min(max(speedMult, 0.1), 10.0)
+        )
+    }
+
     private func applyWgs84Route(
         wgsCoords: [CLLocationCoordinate2D],
         name: String,

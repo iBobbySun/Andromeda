@@ -12782,6 +12782,56 @@
           }
         }
       }
+    },
+    "Paused": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已暂停"
+          }
+        }
+      }
+    },
+    "View on Map": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在地图查看"
+          }
+        }
+      }
+    },
+    "Show on Map": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在地图显示"
+          }
+        }
+      }
+    },
+    "Heartbeat %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "心跳 %@"
+          }
+        }
+      }
+    },
+    "Scheduled Route · %.1fx": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "定时轨迹 · %.1fx"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
