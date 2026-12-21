@@ -59,6 +59,7 @@ static const RHCommandEntry kRHCommands[] = {
 
 static const RHCommandEntry *RHFindCommand(const char *name)
 {
+	if (!name) return NULL;
 	size_t count = sizeof(kRHCommands) / sizeof(kRHCommands[0]);
 	for (size_t index = 0; index < count; index++) {
 		if (strcmp(kRHCommands[index].name, name) == 0) {
@@ -80,10 +81,9 @@ int main(int argc, char *argv[], char *envp[])
 {
 	@autoreleasepool {
 		if (argc < 2 || !argv[1]) return RHExitCodeUsage;
-		NSString* action = [NSString stringWithUTF8String:argv[1]];
 		SCHPreparePaths();
 
-		const RHCommandEntry *command = RHFindCommand(action.UTF8String);
+		const RHCommandEntry *command = RHFindCommand(argv[1]);
 		if (!command) {
 			// `loadMCM` and unknown actions keep the legacy fallback: load MCM
 			// in-process and exit successfully.

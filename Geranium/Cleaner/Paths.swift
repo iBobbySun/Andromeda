@@ -27,8 +27,9 @@ enum CleanerPaths {
 
     /// Resolved once per process, like the previous top-level globals.
     static let catalog: CleanerPathCatalog = {
-        let safariCachePath = "\(getBundleDir(bundleID: "com.apple.mobilesafari"))Library/Caches/"
-        let safariImgCachePath = "\(getBundleDir(bundleID: "com.apple.mobilesafari"))Library/Image Cache/"
+        let safariBundleDir = getBundleDir(bundleID: "com.apple.mobilesafari")
+        let safariCachePath = "\(safariBundleDir)Library/Caches/"
+        let safariImgCachePath = "\(safariBundleDir)Library/Image Cache/"
         return CleanerPathCatalog(
             safariCachePaths: [
                 removeFilePrefix(safariCachePath),

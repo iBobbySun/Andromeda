@@ -18,6 +18,7 @@ struct RouteSimSheet: View {
     @StateObject private var endPlace = PlaceInputModel()
     @State private var selectedMode: TravelMode = .driving
     @State private var routeReady: Bool = false
+    @State private var suppressRouteInvalidation: Bool = false
     @State private var speedMultiplier: Double = 1.0
 
     // GPX CRS selection
@@ -337,6 +338,16 @@ struct RouteSimSheet: View {
                     }
                 }
             }
+            .onChange(of: startPlace.selectionVersion) { _ in
+                if !suppressRouteInvalidation {
+                    routeReady = false
+                }
+            }
+            .onChange(of: endPlace.selectionVersion) { _ in
+                if !suppressRouteInvalidation {
+                    routeReady = false
+                }
+            }
             .sheet(item: $activeSheet) { sheet in
                 switch sheet {
                 case .gpxPicker:
@@ -370,9 +381,21 @@ struct RouteSimSheet: View {
                             routeSimulator.loadSavedRoute(saved)
                             selectedMode = saved.resolvedTravelMode
                             speedMultiplier = min(max(saved.speedMultiplier, 0.1), 10.0)
-                            startPlace.name = saved.startName
-                            endPlace.name = saved.endName
+                            suppressRouteInvalidation = true
+                            if let first = saved.coordinates.first {
+                                startPlace.select(coordinate: first.clCoordinate, name: saved.startName)
+                            } else {
+                                startPlace.name = saved.startName
+                            }
+                            if let last = saved.coordinates.last {
+                                endPlace.select(coordinate: last.clCoordinate, name: saved.endName)
+                            } else {
+                                endPlace.name = saved.endName
+                            }
                             routeReady = true
+                            DispatchQueue.main.async {
+                                suppressRouteInvalidation = false
+                            }
                             activeSheet = nil
                             showRouteOnMap()
                             AlertKitAPI.present(
@@ -471,21 +494,22 @@ struct RouteSimSheet: View {
             mode: selectedMode,
             speedMult: speedMultiplier
         )
-        if let startMapCoord = routeSimulator.routePolyline?.coordinate {
-            startPlace.select(
-                coordinate: CoordTransform.mapToWgs84(startMapCoord, mode: .current),
-                name: pendingGPXName
-            )
-        } else if let first = pendingGPXCoords.first {
-            startPlace.select(coordinate: first, name: pendingGPXName)
+        suppressRouteInvalidation = true
+        if let first = pendingGPXCoords.first {
+            let firstWgs = CoordTransform.toWgs84(first, from: crs)
+            startPlace.select(coordinate: firstWgs, name: pendingGPXName)
         }
         if let last = pendingGPXCoords.last {
+            let lastWgs = CoordTransform.toWgs84(last, from: crs)
             endPlace.select(
-                coordinate: last,
+                coordinate: lastWgs,
                 name: "\(pendingGPXCoords.count) \(String(localized: "pts"))"
             )
         }
         routeReady = true
+        DispatchQueue.main.async {
+            suppressRouteInvalidation = false
+        }
         showRouteOnMap()
 
         AlertKitAPI.present(

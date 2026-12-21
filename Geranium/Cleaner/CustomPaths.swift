@@ -6,6 +6,7 @@
 //
 
 import SwiftUI
+import AndromedaCore
 
 struct CustomPaths: View {
     @State private var paths: [String] = CustomPathsStore.load()
@@ -48,12 +49,15 @@ struct CustomPaths: View {
                             title: "Enter a path you want to add to your list:",
                             textFieldPlaceHolder: "/var/mobile/DCIM/"
                         ) { chemin, _ in
-                            if let chemin = chemin, !chemin.isEmpty {
-                                paths.append(chemin)
+                            let trimmed = chemin?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                            if trimmed.isEmpty {
+                                UIApplication.shared.alert(title: "Empty input !!", body: "Please enter a path.")
+                            } else if CleanerPathCollector.isSafePath(trimmed) {
+                                paths.append(trimmed)
                                 savePaths()
                                 isAddingPath.toggle()
                             } else {
-                                UIApplication.shared.alert(title: "Empty input !!", body: "Please enter a path.")
+                                UIApplication.shared.alert(title: "Invalid path", body: "Please enter a valid absolute path.")
                             }
                         }
                     }) {

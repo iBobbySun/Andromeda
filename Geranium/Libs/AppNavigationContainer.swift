@@ -19,6 +19,7 @@ struct AppNavigationContainer<Content: View>: View {
             NavigationStack(root: content)
         } else {
             NavigationView(content: content)
+                .navigationViewStyle(.stack)
         }
     }
 }

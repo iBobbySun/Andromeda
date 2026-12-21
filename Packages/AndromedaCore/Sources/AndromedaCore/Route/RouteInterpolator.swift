@@ -69,7 +69,7 @@ public enum RouteInterpolator {
         guard coordinates.count >= 2 else {
             return RoutePosition(latitude: 0, longitude: 0, progress: 1, finished: true)
         }
-        let cumulative = precomputed ?? cumulativeDistances(for: coordinates)
+        let cumulative = (precomputed?.count == coordinates.count ? precomputed : nil) ?? cumulativeDistances(for: coordinates)
         let totalDistance = cumulative.last ?? 0
 
         if totalDistance <= 0 || targetDistance >= totalDistance {

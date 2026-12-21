@@ -235,7 +235,11 @@ struct DaemonView: View {
                 processNextDaemon()
             } catch {
                 sendLog("Failed to disable daemon \(nextDaemon): \(error.localizedDescription)")
-                UIApplication.shared.alert(title: "Error", body: "Failed to disable \(nextDaemon): \(error.localizedDescription)", withButton: false)
+                toDisable.removeAll()
+                initialcount = 0
+                cancelCount = 0
+                PlistService.shared.discardWorkingDisabledPlist()
+                UIApplication.shared.alert(title: "Error", body: "Failed to disable \(nextDaemon): \(error.localizedDescription)")
             }
         }, noCancel: false, onCancel: {
             cancelCount += 1

@@ -23,6 +23,7 @@ final class RoutePlaybackService: NSObject, CLLocationManagerDelegate {
     private var altitude: Double = 0.0
     private var routePoints: [CLLocationCoordinate2D] = []
     private var currentPointIndex: Int = 0
+    private var isActive = false
     private var isPaused = false
 
     private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
@@ -39,29 +40,48 @@ final class RoutePlaybackService: NSObject, CLLocationManagerDelegate {
         locationManager.showsBackgroundLocationIndicator = true
     }
 
-    func start(points: [CLLocationCoordinate2D], altitude: Double) {
-        guard !points.isEmpty else { return }
+    deinit {
         timer?.invalidate()
         timer = nil
-        routePoints = points
-        self.altitude = altitude
-        currentPointIndex = 0
-        isPaused = false
+        locationManager.stopUpdatingLocation()
+        endBackgroundTask()
+    }
 
-        // Request "Always" authorization for background playback.
-        locationManager.requestAlwaysAuthorization()
-        locationManager.startUpdatingLocation()
+    func start(points: [CLLocationCoordinate2D], altitude: Double) {
+        guard !points.isEmpty else { return }
+        let begin = { [weak self] in
+            guard let self = self else { return }
+            self.timer?.invalidate()
+            self.timer = nil
+            self.endBackgroundTask()
+            self.routePoints = points
+            self.altitude = altitude
+            self.currentPointIndex = 0
+            self.isActive = true
+            self.isPaused = false
 
-        startBackgroundTask()
-        updateLocation(at: 0)
-        startTimer()
+            // Request "Always" authorization for background playback.
+            self.locationManager.requestAlwaysAuthorization()
+            self.locationManager.startUpdatingLocation()
+
+            self.startBackgroundTask()
+            self.updateLocation(at: 0)
+            self.startTimer()
+        }
+        if Thread.isMainThread {
+            begin()
+        } else {
+            DispatchQueue.main.async(execute: begin)
+        }
     }
 
     /// Toggles pause and returns the new paused state.
     @discardableResult
     func togglePause() -> Bool {
+        guard isActive else { return false }
         if isPaused {
             isPaused = false
+            endBackgroundTask()
             startBackgroundTask()
             startTimer()
         } else {
@@ -74,28 +94,38 @@ final class RoutePlaybackService: NSObject, CLLocationManagerDelegate {
     }
 
     func stop() {
-        timer?.invalidate()
-        timer = nil
-        isPaused = false
-        currentPointIndex = 0
-        routePoints = []
-        locationManager.stopUpdatingLocation()
-        endBackgroundTask()
-        SimulationService.stop()
+        let halt = { [weak self] in
+            guard let self = self else { return }
+            self.timer?.invalidate()
+            self.timer = nil
+            self.isActive = false
+            self.isPaused = false
+            self.currentPointIndex = 0
+            self.routePoints = []
+            self.locationManager.stopUpdatingLocation()
+            self.endBackgroundTask()
+            SimulationService.stop()
+        }
+        if Thread.isMainThread {
+            halt()
+        } else {
+            DispatchQueue.main.async(execute: halt)
+        }
     }
 
     // MARK: - Timer
 
     private func startTimer() {
-        timer = Timer.scheduledTimer(withTimeInterval: updateInterval, repeats: true) { [weak self] _ in
+        timer?.invalidate()
+        let newTimer = Timer(timeInterval: updateInterval, repeats: true) { [weak self] _ in
             self?.advanceToNextPoint()
         }
-        if let timer = timer {
-            RunLoop.current.add(timer, forMode: .common)
-        }
+        timer = newTimer
+        RunLoop.main.add(newTimer, forMode: .common)
     }
 
     private func advanceToNextPoint() {
+        guard isActive, !isPaused else { return }
         currentPointIndex += 1
 
         if currentPointIndex >= routePoints.count {
@@ -109,23 +139,22 @@ final class RoutePlaybackService: NSObject, CLLocationManagerDelegate {
         updateLocation(at: currentPointIndex)
         let totalPoints = routePoints.count
         let progress = Double(currentPointIndex) / Double(max(totalPoints - 1, 1))
-        onProgress?(currentPointIndex, totalPoints, progress)
+        let index = currentPointIndex
+        deliverOnMain { [weak self] in
+            self?.onProgress?(index, totalPoints, progress)
+        }
     }
 
     private func finish() {
-        let complete = { [weak self] in
+        deliverOnMain { [weak self] in
             guard let self = self else { return }
             self.timer?.invalidate()
             self.timer = nil
+            self.isActive = false
             self.isPaused = false
             self.endBackgroundTask()
             self.locationManager.stopUpdatingLocation()
             self.onFinished?()
-        }
-        if Thread.isMainThread {
-            complete()
-        } else {
-            DispatchQueue.main.async(execute: complete)
         }
     }
 
@@ -147,7 +176,18 @@ final class RoutePlaybackService: NSObject, CLLocationManagerDelegate {
             timestamp: Date()
         )
         SimulationService.start(location: location)
-        onLocation?(wgsCoord)
+        let emittedCoord = wgsCoord
+        deliverOnMain { [weak self] in
+            self?.onLocation?(emittedCoord)
+        }
+    }
+
+    private func deliverOnMain(_ block: @escaping () -> Void) {
+        if Thread.isMainThread {
+            block()
+        } else {
+            DispatchQueue.main.async(execute: block)
+        }
     }
 
     // MARK: - Background Task Management

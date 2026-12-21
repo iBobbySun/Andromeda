@@ -84,4 +84,53 @@ final class FavoritePlaceTests: XCTestCase {
         XCTAssertEqual(decoded.count, 3)
         XCTAssertEqual(decoded[2], FavoritePlace(name: "From Extension", latitude: 31.2304, longitude: 121.4737))
     }
+
+    func testUpdatingDeletingAndMovingPreserveMalformedEntriesWithoutIndexShift() throws {
+        let raw: [[String: Any]] = [
+            ["lat": 1.0, "long": 2.0], // malformed: missing name (slot 0)
+            ["name": "A", "lat": 10.0, "long": 20.0], // valid index 0 (slot 1)
+            ["name": "Bad", "lat": "x", "long": 0.0], // malformed: wrong type (slot 2)
+            ["name": "B", "lat": 30.0, "long": 40.0], // valid index 1 (slot 3)
+            ["name": "C", "lat": 50.0, "long": 60.0], // valid index 2 (slot 4)
+        ]
+
+        XCTAssertEqual(FavoritePlace.validRawIndices(in: raw), [1, 3, 4])
+
+        // Update valid index 1 ("B") -> must overwrite slot 3, not slot 1.
+        let updatedPlace = FavoritePlace(name: "B2", latitude: 31.0, longitude: 41.0)
+        let updated = try XCTUnwrap(FavoritePlace.updatingLegacyArray(raw, atValidIndex: 1, with: updatedPlace))
+        XCTAssertEqual(updated.count, 5)
+        XCTAssertNil(updated[0]["name"])
+        XCTAssertEqual(updated[1]["name"] as? String, "A")
+        XCTAssertEqual(updated[2]["lat"] as? String, "x")
+        XCTAssertEqual(updated[3]["name"] as? String, "B2")
+        XCTAssertEqual(updated[4]["name"] as? String, "C")
+        XCTAssertNil(FavoritePlace.updatingLegacyArray(raw, atValidIndex: 3, with: updatedPlace))
+
+        // Delete valid index 0 ("A") -> must delete slot 1, leaving malformed slot 0 intact.
+        let deleted = try XCTUnwrap(FavoritePlace.deletingFromLegacyArray(raw, atValidIndex: 0))
+        XCTAssertEqual(deleted.count, 4)
+        XCTAssertNil(deleted[0]["name"])
+        XCTAssertEqual(deleted[1]["lat"] as? String, "x")
+        XCTAssertEqual(FavoritePlace.decodeLegacyArray(deleted), [
+            FavoritePlace(name: "B", latitude: 30.0, longitude: 40.0),
+            FavoritePlace(name: "C", latitude: 50.0, longitude: 60.0),
+        ])
+        XCTAssertNil(FavoritePlace.deletingFromLegacyArray(raw, atValidIndex: -1))
+
+        // Move valid index 2 ("C") to front (destination 0) -> valid slots [1, 3, 4] become C, A, B.
+        let moved = try XCTUnwrap(FavoritePlace.movingInLegacyArray(raw, fromValidOffsets: IndexSet(integer: 2), toValidOffset: 0))
+        XCTAssertEqual(moved.count, 5)
+        XCTAssertNil(moved[0]["name"])
+        XCTAssertEqual(moved[1]["name"] as? String, "C")
+        XCTAssertEqual(moved[2]["lat"] as? String, "x")
+        XCTAssertEqual(moved[3]["name"] as? String, "A")
+        XCTAssertEqual(moved[4]["name"] as? String, "B")
+
+        // Move valid index 0 ("A") to end (destination 3) -> B, C, A.
+        let movedDown = try XCTUnwrap(FavoritePlace.movingInLegacyArray(raw, fromValidOffsets: IndexSet(integer: 0), toValidOffset: 3))
+        XCTAssertEqual(FavoritePlace.decodeLegacyArray(movedDown).map(\.name), ["B", "C", "A"])
+        XCTAssertNil(movedDown[0]["name"])
+        XCTAssertEqual(movedDown[2]["lat"] as? String, "x")
+    }
 }

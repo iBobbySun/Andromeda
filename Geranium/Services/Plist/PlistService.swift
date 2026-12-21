@@ -169,27 +169,40 @@ final class PlistService {
     }
 
     /// Writes the edited working copy and installs it as disabled.plist.
+    /// Preserves non-Bool entries (such as legacy array keys) from the working
+    /// copy so editing Bool flags never strips unrelated launchd metadata.
     func saveWorkingDisabledDaemons(_ daemons: [String: Bool]) throws {
-        try writeDictionary(daemons, toPath: Self.workingPlistPath)
+        var merged = (try? readDictionary(atPath: Self.workingPlistPath)) ?? [:]
+        for (key, value) in merged where value is Bool || value is NSNumber {
+            merged.removeValue(forKey: key)
+        }
+        for (key, value) in daemons {
+            merged[key] = value
+        }
+        try writeDictionary(merged, toPath: Self.workingPlistPath)
         let workingURL = URL(fileURLWithPath: Self.workingPlistPath)
         let targetURL = URL(fileURLWithPath: Self.disabledPlistPath)
         try check(client.removeItem(at: targetURL))
         try check(client.move(from: workingURL, to: targetURL))
         try check(client.setDaemonPermission(url: targetURL))
-        _ = client.removeItem(at: workingURL)
     }
 
     /// Backs up disabled.plist to disabled.gerackup and removes launchd's copies.
+    /// Stages the new backup before replacing any existing backup so a missing
+    /// disabled.plist never wipes the previous backup.
     func resetDisabledDaemons() throws {
         let workingURL = URL(fileURLWithPath: Self.workingPlistPath)
         let targetURL = URL(fileURLWithPath: Self.disabledPlistPath)
         let backupURL = URL(fileURLWithPath: Self.disabledBackupPath)
+        let stagedBackupURL = URL(fileURLWithPath: Self.disabledBackupPath + ".tmp")
         let migratedURL = URL(fileURLWithPath: Self.migratedPlistPath)
         _ = client.removeItem(at: workingURL)
+        _ = client.removeItem(at: stagedBackupURL)
+        try check(client.copy(from: targetURL, to: stagedBackupURL))
         _ = client.removeItem(at: backupURL)
-        try check(client.copy(from: targetURL, to: backupURL))
+        try check(client.move(from: stagedBackupURL, to: backupURL))
         try check(client.removeItem(at: targetURL))
-        try check(client.removeItem(at: migratedURL))
+        _ = client.removeItem(at: migratedURL)
     }
 
     /// Removes the temporary working copy used by the manager.

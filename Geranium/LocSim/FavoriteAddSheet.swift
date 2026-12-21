@@ -132,7 +132,7 @@ struct FavoriteAddSheet: View {
                         }
                     }
 
-                    if let wgs = placeModel.coordinate, let raw = placeModel.mapCoordinate {
+                    if let wgs = placeModel.coordinate {
                         Section(header: Text("Selected Location")) {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(placeModel.name.isEmpty ? String(localized: "Selected") : placeModel.name)
@@ -145,7 +145,7 @@ struct FavoriteAddSheet: View {
                                 Text("\(String(format: "%.6f", wgs.latitude)), \(String(format: "%.6f", wgs.longitude))")
                                     .font(.system(size: 13, design: .monospaced))
                                     .foregroundColor(.indigo)
-                                if !CoordTransform.isInMainlandChina(raw) {
+                                if let raw = placeModel.mapCoordinate, !CoordTransform.isInMainlandChina(raw) {
                                     Text("Outside Mainland China detected — saved directly as WGS-84 without offset.")
                                         .font(.caption)
                                         .foregroundColor(.secondary)

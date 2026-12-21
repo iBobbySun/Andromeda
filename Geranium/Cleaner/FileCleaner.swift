@@ -11,6 +11,10 @@ import AndromedaCore
 /// RootHelper-backed directory remover for the Cleaner.
 struct DaemonCleanerFileRemover: CleanerFileRemoving {
     func removeContents(ofPath path: String) -> Bool {
+        guard CleanerPathCollector.isSafePath(path) else {
+            StorageLog.logger.error("Skipped unsafe cleaner path: \(path, privacy: .public)")
+            return true
+        }
         let client = DaemonClient.shared
         let url = URL(fileURLWithPath: path)
         client.setPermission(url: url)
@@ -48,8 +52,10 @@ enum CleanerService {
                 customPaths: resolvedCustomPaths
             )
             _ = CleanerDeletionService().run(plan: plan, remover: remover) { step in
-                progressHandler(step)
-                miniimpactVibrate()
+                DispatchQueue.main.async {
+                    progressHandler(step)
+                    miniimpactVibrate()
+                }
             }
         }
     }

@@ -33,6 +33,9 @@ final class PlaceInputModel: ObservableObject {
     /// (for example, recalculate the route).
     @Published private(set) var selectionVersion: Int = 0
 
+    private var activeSearch: MKLocalSearch?
+    private var searchGeneration: Int = 0
+
     init(
         name: String = "",
         coordinate: CLLocationCoordinate2D? = nil,
@@ -70,9 +73,18 @@ final class PlaceInputModel: ObservableObject {
         return CoordTransform.toWgs84(raw, from: manualCRS)
     }
 
+    /// Cancels any in-flight MapKit search and invalidates its callback.
+    func cancelSearch() {
+        activeSearch?.cancel()
+        activeSearch = nil
+        searchGeneration += 1
+        isSearching = false
+    }
+
     /// Searches by free text. Pasted "lat, lon" coordinates are converted
     /// directly using `manualCRS` without issuing a network search.
     func search() {
+        cancelSearch()
         let rawQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !rawQuery.isEmpty else { return }
 
@@ -86,12 +98,16 @@ final class PlaceInputModel: ObservableObject {
             return
         }
 
+        let generation = searchGeneration
         isSearching = true
         let request = MKLocalSearch.Request()
         request.naturalLanguageQuery = rawQuery
-        MKLocalSearch(request: request).start { [weak self] response, _ in
+        let localSearch = MKLocalSearch(request: request)
+        activeSearch = localSearch
+        localSearch.start { [weak self] response, _ in
             DispatchQueue.main.async {
-                guard let self = self else { return }
+                guard let self = self, self.searchGeneration == generation else { return }
+                self.activeSearch = nil
                 self.isSearching = false
                 self.results = response?.mapItems ?? []
                 if self.results.isEmpty {
@@ -125,10 +141,12 @@ final class PlaceInputModel: ObservableObject {
 
     /// Selects a WGS-84 place from favorites or any other source.
     func select(coordinate: CLLocationCoordinate2D, name: String) {
+        cancelSearch()
         self.coordinate = coordinate
         self.name = name
         manualLat = String(format: "%.6f", coordinate.latitude)
         manualLon = String(format: "%.6f", coordinate.longitude)
+        manualCRS = .wgs84
         mapCoordinate = nil
         selectedAddress = ""
         results = []
@@ -139,20 +157,32 @@ final class PlaceInputModel: ObservableObject {
     /// Swaps selections with another endpoint model. Does not bump
     /// `selectionVersion`; the caller triggers route recalculation once.
     func swap(with other: PlaceInputModel) {
+        cancelSearch()
+        other.cancelSearch()
+
         let oldName = name
         let oldCoordinate = coordinate
         let oldLat = manualLat
         let oldLon = manualLon
+        let oldCRS = manualCRS
+        let oldMapCoordinate = mapCoordinate
+        let oldAddress = selectedAddress
 
         name = other.name
         coordinate = other.coordinate
         manualLat = other.manualLat
         manualLon = other.manualLon
+        manualCRS = other.manualCRS
+        mapCoordinate = other.mapCoordinate
+        selectedAddress = other.selectedAddress
 
         other.name = oldName
         other.coordinate = oldCoordinate
         other.manualLat = oldLat
         other.manualLon = oldLon
+        other.manualCRS = oldCRS
+        other.mapCoordinate = oldMapCoordinate
+        other.selectedAddress = oldAddress
 
         results = []
         other.results = []
