@@ -15,7 +15,6 @@
 		7916D9E62B34FC06008E88F2 /* Paths.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7916D9E52B34FC06008E88F2 /* Paths.swift */; };
 		7918209A2B31F109007EEC24 /* LogHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 791820992B31F109007EEC24 /* LogHelper.swift */; };
 		792845532B2C67910021E1FD /* FileCleaner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 792845522B2C67910021E1FD /* FileCleaner.swift */; };
-		7928455A2B2C80A40021E1FD /* DaemonDisabler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 792845592B2C80A40021E1FD /* DaemonDisabler.swift */; };
 		7930B46D2B4B2AD800A5B0CB /* MobileCoreServices.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 7930B4592B4B267F00A5B0CB /* MobileCoreServices.framework */; };
 		7930B46E2B4B2ADD00A5B0CB /* CoreServices.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 790301BC2B3774F90044E30A /* CoreServices.framework */; };
 		793E3D6F2B37AA1300A72671 /* BetaChecker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 793E3D6E2B37AA1300A72671 /* BetaChecker.swift */; };
@@ -97,6 +96,7 @@
 		C0DE70070000000000000005 /* AppNavigationContainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE70070000000000000004 /* AppNavigationContainer.swift */; };
 		C0DE80040000000000000004 /* DaemonClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE80020000000000000002 /* DaemonClient.swift */; };
 		C0DE80050000000000000005 /* DaemonProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE80030000000000000003 /* DaemonProtocol.swift */; };
+		C0DE90040000000000000004 /* PlistService.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE90020000000000000002 /* PlistService.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -166,7 +166,6 @@
 		7916D9E52B34FC06008E88F2 /* Paths.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Paths.swift; sourceTree = "<group>"; };
 		791820992B31F109007EEC24 /* LogHelper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogHelper.swift; sourceTree = "<group>"; };
 		792845522B2C67910021E1FD /* FileCleaner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileCleaner.swift; sourceTree = "<group>"; };
-		792845592B2C80A40021E1FD /* DaemonDisabler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DaemonDisabler.swift; sourceTree = "<group>"; };
 		7930B4592B4B267F00A5B0CB /* MobileCoreServices.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = MobileCoreServices.framework; path = System/Library/Frameworks/MobileCoreServices.framework; sourceTree = SDKROOT; };
 		793E3D6E2B37AA1300A72671 /* BetaChecker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BetaChecker.swift; sourceTree = "<group>"; };
 		7956C4532B4DF122004D3A1A /* Beta.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = Beta.png; sourceTree = "<group>"; };
@@ -254,6 +253,7 @@
 		C0DE70070000000000000004 /* AppNavigationContainer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppNavigationContainer.swift; sourceTree = "<group>"; };
 		C0DE80020000000000000002 /* DaemonClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DaemonClient.swift; sourceTree = "<group>"; };
 		C0DE80030000000000000003 /* DaemonProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DaemonProtocol.swift; sourceTree = "<group>"; };
+		C0DE90020000000000000002 /* PlistService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlistService.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -420,6 +420,7 @@
 				C0DE10020000000000000002 /* Settings */,
 				C0DE40010000000000000001 /* Location */,
 				C0DE80010000000000000001 /* Daemon */,
+				C0DE90010000000000000001 /* Plist */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -440,6 +441,14 @@
 				C0DE80030000000000000003 /* DaemonProtocol.swift */,
 			);
 			path = Daemon;
+			sourceTree = "<group>";
+		};
+		C0DE90010000000000000001 /* Plist */ = {
+			isa = PBXGroup;
+			children = (
+				C0DE90020000000000000002 /* PlistService.swift */,
+			);
+			path = Plist;
 			sourceTree = "<group>";
 		};
 		C0DE40010000000000000001 /* Location */ = {
@@ -523,7 +532,6 @@
 			isa = PBXGroup;
 			children = (
 				7916D9E32B34D9C4008E88F2 /* CurrentlyDisabledDaemonView.swift */,
-				792845592B2C80A40021E1FD /* DaemonDisabler.swift */,
 				FAA457282B26668900FC7287 /* DaemonView.swift */,
 				790301C62B3794FF0044E30A /* DaemonWelcomeView.swift */,
 			);
@@ -803,7 +811,6 @@
 				79C28EF72B3F5C7100050A42 /* ByeTimeView.swift in Sources */,
 				FAA456D72B265FEA00FC7287 /* ContentView.swift in Sources */,
 				7918209A2B31F109007EEC24 /* LogHelper.swift in Sources */,
-				7928455A2B2C80A40021E1FD /* DaemonDisabler.swift in Sources */,
 				7989FD0A2B348A0200FBAB8D /* BookMarkHelper.swift in Sources */,
 				FAA456D52B265FEA00FC7287 /* GeraniumApp.swift in Sources */,
 				79AEFBBD2B2CBC6B0074EC34 /* ProgressBar.swift in Sources */,
@@ -830,6 +837,7 @@
 				C0DE70070000000000000005 /* AppNavigationContainer.swift in Sources */,
 				C0DE80040000000000000004 /* DaemonClient.swift in Sources */,
 				C0DE80050000000000000005 /* DaemonProtocol.swift in Sources */,
+				C0DE90040000000000000004 /* PlistService.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

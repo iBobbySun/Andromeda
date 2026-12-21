@@ -22,11 +22,11 @@ func DisableScreenTime(screentimeagentd: Bool, usagetrackingd: Bool, homed: Bool
                 try FileManager.default.copyItem(at: STPath, to: URL(fileURLWithPath: STBckPath))
             }
             catch {
-                print("error")
+                sendLog("BYETIME_BACKUP_ERR: \(error.localizedDescription)")
             }
         }
     }
-    
+
     // Removing Screen Time preferences
     let removeResult1 = DaemonClient.shared.removeItem(at: STPath)
     if !removeResult1.succeeded {
@@ -34,10 +34,10 @@ func DisableScreenTime(screentimeagentd: Bool, usagetrackingd: Bool, homed: Bool
             try FileManager.default.removeItem(at: STPath)
         }
         catch {
-            print("error")
+            sendLog("BYETIME_REMOVE_ERR: \(error.localizedDescription)")
         }
     }
-    
+
     // Kill daemons
     if screentimeagentd {
         killall("ScreenTimeAgent")
@@ -51,7 +51,7 @@ func DisableScreenTime(screentimeagentd: Bool, usagetrackingd: Bool, homed: Bool
     if familycircled {
         killall("familycircled")
     }
-    
+
     // Remove ScreenTime preferences if STA respawned it (STA= ScreenTimeAgent)
     if !FileManager.default.fileExists(atPath: STBckPath) {
         let removeResult2 = DaemonClient.shared.removeItem(at: STPath)
@@ -60,104 +60,88 @@ func DisableScreenTime(screentimeagentd: Bool, usagetrackingd: Bool, homed: Bool
                 try FileManager.default.removeItem(at: STPath)
             }
             catch {
-                print("error")
+                sendLog("BYETIME_REMOVE_ERR: \(error.localizedDescription)")
             }
         }
     }
-    
-    
-    // Then we disable the daemon from launchd
+
+    // Then we disable the daemons from launchd in one disabled.plist update.
+    var labels: [String] = []
     if screentimeagentd {
-        daemonManagement(key: "com.apple.ScreenTimeAgent", value: true, plistPath: "/var/db/com.apple.xpc.launchd/disabled.plist")
+        labels.append("com.apple.ScreenTimeAgent")
     }
     if homed {
-        daemonManagement(key: "com.apple.homed", value: true, plistPath: "/var/db/com.apple.xpc.launchd/disabled.plist")
+        labels.append("com.apple.homed")
     }
     if usagetrackingd {
-        daemonManagement(key: "com.apple.UsageTrackingAgent", value: true, plistPath: "/var/db/com.apple.xpc.launchd/disabled.plist")
+        labels.append("com.apple.UsageTrackingAgent")
     }
     if familycircled {
-        daemonManagement(key: "com.apple.familycircled", value: true, plistPath: "/var/db/com.apple.xpc.launchd/disabled.plist")
+        labels.append("com.apple.familycircled")
     }
-    successVibrate()
-    UIApplication.shared.alert(title:"Done !", body:"Please manually reboot your device", withButton: false)
+
+    do {
+        try PlistService.shared.setDaemonsDisabled(labels, disabled: true)
+        successVibrate()
+        UIApplication.shared.alert(title: "Done !", body: "Please manually reboot your device", withButton: false)
+    } catch {
+        sendLog("BYETIME_DISABLE_ERR: \(error.localizedDescription)")
+        UIApplication.shared.alert(title: "Error", body: "Failed to update disabled daemons. Please try again.", withButton: false)
+    }
 }
 
-
 func enableBack() {
-    var canIProceed = false
     if !FileManager.default.fileExists(atPath: STBckPath) {
         UIApplication.shared.confirmAlert(title: "Backup file not found.", body: "Do you want to look for other backup files (Cowabunga or TrollBox) ?", onOK: {
-            try? FileManager.default.removeItem(atPath: STString)
+            do {
+                if FileManager.default.fileExists(atPath: STString) {
+                    try FileManager.default.removeItem(atPath: STString)
+                }
+            } catch {
+                sendLog("BYETIME_REMOVE_ERR: \(error.localizedDescription)")
+            }
             if FileManager.default.fileExists(atPath: "/var/mobile/Library/Preferences/live.cclerc.ScreenTimeAgent.plist") {
-                try? FileManager.default.copyItem(atPath: "/var/mobile/Library/Preferences/live.cclerc.ScreenTimeAgent.plist", toPath: STString)
-                doStuff()
+                restoreScreenTimePreferences(from: "/var/mobile/Library/Preferences/live.cclerc.ScreenTimeAgent.plist")
             }
             else if FileManager.default.fileExists(atPath: "/var/mobile/Library/Preferences/.BACKUP_com.apple.ScreenTimeAgent.plist") {
-                try? FileManager.default.copyItem(atPath: "/var/mobile/Library/Preferences/.BACKUP_com.apple.ScreenTimeAgent.plist", toPath: STString)
-                doStuff()
+                restoreScreenTimePreferences(from: "/var/mobile/Library/Preferences/.BACKUP_com.apple.ScreenTimeAgent.plist")
             }
             else {
                 UIApplication.shared.confirmAlert(title: "Backup file still not found.", body: "No backup file found. Are you sure you want to proceed ? Old preferences might not be restored.", onOK: {
                     doStuff()
-                }, noCancel: false, onCancel: {
-                    canIProceed = false
-                    return
-                })
+                }, noCancel: false)
             }
-        }, noCancel: false, onCancel: {
-            canIProceed = false
-        })
+        }, noCancel: false)
     }
     else {
-        try? FileManager.default.removeItem(atPath: STString)
-        try? FileManager.default.copyItem(atPath: STBckPath, toPath: STString)
+        do {
+            if FileManager.default.fileExists(atPath: STString) {
+                try FileManager.default.removeItem(atPath: STString)
+            }
+        } catch {
+            sendLog("BYETIME_REMOVE_ERR: \(error.localizedDescription)")
+        }
+        restoreScreenTimePreferences(from: STBckPath)
+    }
+}
+
+private func restoreScreenTimePreferences(from backupPath: String) {
+    do {
+        try FileManager.default.copyItem(atPath: backupPath, toPath: STString)
         doStuff()
+    } catch {
+        sendLog("ST_REENABLE_COPY_ERR: \(error.localizedDescription)")
+        UIApplication.shared.alert(title: "Error", body: "Failed to restore Screen Time preferences.", withButton: false)
     }
 }
 
 func doStuff() {
     let entriesToRemove = ["com.apple.familycircled", "com.apple.UsageTrackingAgent", "com.apple.ScreenTimeAgent", "com.apple.homed"]
-    DaemonClient.shared.removeItem(at: URL(fileURLWithPath: "/var/mobile/Documents/disabled.plist"))
-    DaemonClient.shared.copy(from: URL(fileURLWithPath: "/var/db/com.apple.xpc.launchd/disabled.plist"), to: URL(fileURLWithPath: "/var/mobile/Documents/disabled.plist"))
-    DaemonClient.shared.setPermission(url: URL(fileURLWithPath: "/var/mobile/Documents/disabled.plist"))
-    if var plist = try? readPlist(atPath: "/var/mobile/Documents/disabled.plist") {
-        removeEntriesFromPlistArray(plist, entriesToRemove: entriesToRemove, arrayKey: "")
-        try? writePlist(plist, toPath: "/var/mobile/Documents/disabled.plist")
-    } else {
-        sendLog("ST_REENABLE_ERR_PLIST")
+    do {
+        try PlistService.shared.removeDisabledDaemons(entriesToRemove)
+        UIApplication.shared.alert(title: "Done !", body: "Please manually reboot your device", withButton: false)
+    } catch {
+        sendLog("ST_REENABLE_ERR_PLIST: \(error.localizedDescription)")
+        UIApplication.shared.alert(title: "Error", body: "Failed to update disabled daemons. Please try again.", withButton: false)
     }
-    DaemonClient.shared.removeItem(at: URL(fileURLWithPath: "/var/db/com.apple.xpc.launchd/disabled.plist"))
-    DaemonClient.shared.move(from: URL(fileURLWithPath :"/var/mobile/Documents/disabled.plist"), to: URL(fileURLWithPath: "/var/db/com.apple.xpc.launchd/disabled.plist"))
-    DaemonClient.shared.removeItem(at: URL(fileURLWithPath: "/var/mobile/Documents/disabled.plist"))
-    DaemonClient.shared.setDaemonPermission(url: URL(fileURLWithPath: "/var/db/com.apple.xpc.launchd/disabled.plist"))
-    UIApplication.shared.alert(title:"Done !", body:"Please manually reboot your device", withButton: false)
-}
-
-func readPlist(atPath path: String) throws -> NSMutableDictionary {
-    guard let data = FileManager.default.contents(atPath: path) else {
-        throw NSError(domain: "com.example.plistreader", code: 1, userInfo: [NSLocalizedDescriptionKey: "Failed to read plist file at path \(path)"])
-    }
-
-    guard let plist = try PropertyListSerialization.propertyList(from: data, options: [], format: nil) as? NSMutableDictionary else {
-        throw NSError(domain: "com.example.plistreader", code: 2, userInfo: [NSLocalizedDescriptionKey: "Failed to parse plist data"])
-    }
-
-    return plist
-}
-
-func removeEntriesFromPlistArray(_ plist: NSMutableDictionary, entriesToRemove: [String], arrayKey: String) {
-    guard var array = plist[arrayKey] as? [String] else {
-        print("Array not found in plist for key: \(arrayKey)")
-        return
-    }
-
-    array = array.filter { !entriesToRemove.contains($0) }
-    plist[arrayKey] = array
-}
-
-func writePlist(_ plist: NSMutableDictionary, toPath path: String) throws {
-    let data = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
-
-    try data.write(to: URL(fileURLWithPath: path), options: .atomic)
 }

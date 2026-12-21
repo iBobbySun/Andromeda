@@ -8,7 +8,6 @@
 import SwiftUI
 
 struct CurrentlyDisabledDaemonView: View {
-    let plistPath = "/var/mobile/Documents/disabled.plist"
     @Environment(\.dismiss) var dismiss
     @State private var data: [String: Bool] = [:]
     var body: some View {
@@ -28,12 +27,14 @@ struct CurrentlyDisabledDaemonView: View {
                 }
                 Section(header: Text("Screwed up ?"), footer: Text("Delete currently disabled daemon list, and start-over. iOS will generate the file back from scratch next reboot.")) {
                     Button("Reset") {
-                        _ = DaemonClient.shared.removeItem(at: URL(fileURLWithPath: "/var/mobile/Documents/disabled.plist"))
-                        _ = DaemonClient.shared.copy(from: URL(fileURLWithPath: "/var/db/com.apple.xpc.launchd/disabled.plist"), to: URL(fileURLWithPath: "/var/mobile/Documents/disabled.gerackup"))
-                        _ = DaemonClient.shared.removeItem(at: URL(fileURLWithPath: "/var/db/com.apple.xpc.launchd/disabled.plist"))
-                        _ = DaemonClient.shared.removeItem(at: URL(fileURLWithPath: "/var/db/com.apple.xpc.launchd/disabled.migrated"))
-                        data = [:]
-                        UIApplication.shared.alert(title:"Done !", body:"Please manually reboot your device", withButton: false)
+                        do {
+                            try PlistService.shared.resetDisabledDaemons()
+                            data = [:]
+                            UIApplication.shared.alert(title:"Done !", body:"Please manually reboot your device", withButton: false)
+                        } catch {
+                            sendLog("Failed to reset disabled daemons: \(error.localizedDescription)")
+                            UIApplication.shared.alert(title: "Error", body: error.localizedDescription, withButton: false)
+                        }
                     }
                 }
             }
@@ -41,8 +42,9 @@ struct CurrentlyDisabledDaemonView: View {
             .navigationBarTitle("Manage")
             .navigationBarItems(trailing:
                 Button("Save") {
-                    saveIt()
-                    close()
+                    if saveIt() {
+                        close()
+                    }
                 }
             )
         }
@@ -51,16 +53,24 @@ struct CurrentlyDisabledDaemonView: View {
         }
     }
     private func loadIt() {
-        if let dict = NSDictionary(contentsOfFile: plistPath) as? [String: Bool] {
-            data = dict
+        do {
+            data = try PlistService.shared.readWorkingDisabledDaemons()
+        } catch {
+            data = [:]
+            sendLog("Failed to load disabled daemons: \(error.localizedDescription)")
+            UIApplication.shared.alert(title: "Error", body: error.localizedDescription, withButton: false)
         }
     }
-    private func saveIt() {
-        (data as NSDictionary).write(toFile: plistPath, atomically: true)
-        let removeResult = DaemonClient.shared.removeItem(at: URL(fileURLWithPath: "/var/db/com.apple.xpc.launchd/disabled.plist"))
-        let moveResult = DaemonClient.shared.move(from: URL(fileURLWithPath: "/var/mobile/Documents/disabled.plist"), to: URL(fileURLWithPath: "/var/db/com.apple.xpc.launchd/disabled.plist"))
-        print(removeResult)
-        print(moveResult)
+    @discardableResult
+    private func saveIt() -> Bool {
+        do {
+            try PlistService.shared.saveWorkingDisabledDaemons(data)
+            return true
+        } catch {
+            sendLog("Failed to save disabled daemons: \(error.localizedDescription)")
+            UIApplication.shared.alert(title: "Error", body: error.localizedDescription, withButton: false)
+            return false
+        }
     }
     
     private func removeDaemon(key: String) {
