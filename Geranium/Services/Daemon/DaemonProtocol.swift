@@ -4,10 +4,9 @@
 //
 //  Data transfer objects exchanged between the app and GeraniumRootHelper.
 //  The JSON field names and the v4 protocol are frozen; do not rename keys
-//  without updating RootHelper/main.m and bumping the protocol version.
+//  without updating RootHelper/RHScheduler.m and RHRoutePlayer.m and bumping the protocol version.
 //
 
-import CoreLocation
 import Foundation
 import AndromedaCore
 

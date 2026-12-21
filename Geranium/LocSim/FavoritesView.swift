@@ -20,10 +20,16 @@ struct FavoritesView: View {
 
     @ObservedObject private var savedRouteManager = SavedRouteManager.shared
 
+    private struct EditingBookmark: Identifiable {
+        let id = UUID()
+        let index: Int
+        let place: FavoritePlace
+    }
+
     @State private var selectedTab: FavoriteTab = .locations
     @State private var bookmarks: [FavoritePlace] = []
     @State private var showAddSheet = false
-    @State private var editingBookmarkIndex: Int? = nil
+    @State private var editingBookmark: EditingBookmark? = nil
 
     // Edit route state
     @State private var routeBeingEdited: SavedRoute? = nil
@@ -121,22 +127,14 @@ struct FavoritesView: View {
                     AlertKitAPI.present(title: String(localized: "Saved!"), icon: .done, style: .iOS17AppleMusic, haptic: .success)
                 }
             }
-            .sheet(isPresented: Binding(
-                get: { editingBookmarkIndex != nil },
-                set: { presented in
-                    if !presented {
-                        editingBookmarkIndex = nil
-                    }
-                }
-            )) {
-                if let index = editingBookmarkIndex, index >= 0, index < bookmarks.count {
-                    EditBookmarkSheet(
-                        place: bookmarks[index],
-                        currentLat: currentLat,
-                        currentLong: currentLong,
-                        hasActiveLocation: hasActiveLocation
-                    ) { updated in
-                        _ = FavoriteStore.shared.update(at: index, with: updated)
+            .sheet(item: $editingBookmark) { item in
+                EditBookmarkSheet(
+                    place: item.place,
+                    currentLat: currentLat,
+                    currentLong: currentLong,
+                    hasActiveLocation: hasActiveLocation
+                ) { updated in
+                    if FavoriteStore.shared.update(at: item.index, with: updated) {
                         successVibrate()
                         bookmarks = FavoriteStore.shared.load()
                     }
@@ -222,7 +220,7 @@ struct FavoritesView: View {
                             Label("Delete", systemImage: "trash")
                         }
                         Button {
-                            editingBookmarkIndex = index
+                            editingBookmark = EditingBookmark(index: index, place: bookmark)
                         } label: {
                             Label("Edit", systemImage: "pencil")
                         }
@@ -230,7 +228,7 @@ struct FavoritesView: View {
                     }
                     .contextMenu {
                         Button {
-                            editingBookmarkIndex = index
+                            editingBookmark = EditingBookmark(index: index, place: bookmark)
                         } label: {
                             Label("Edit", systemImage: "pencil")
                         }

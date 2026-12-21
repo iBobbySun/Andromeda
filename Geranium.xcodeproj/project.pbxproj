@@ -26,7 +26,7 @@
 		796072EC2B4F4FAE00737B5D /* Bookmark Location in Geranium.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 796072DE2B4F4FAE00737B5D /* Bookmark Location in Geranium.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		7969F91A2B5E57DE0010DBE5 /* AlertKit in Frameworks */ = {isa = PBXBuildFile; productRef = 7969F9192B5E57DE0010DBE5 /* AlertKit */; };
 		C0DE00030000000000000003 /* AndromedaCore in Frameworks */ = {isa = PBXBuildFile; productRef = C0DE00020000000000000002 /* AndromedaCore */; };
-		C0DE00040000000000000004 /* AndromedaCore in Frameworks */ = {isa = PBXBuildFile; productRef = C0DE00020000000000000002 /* AndromedaCore */; };
+		C0DE00040000000000000004 /* AndromedaCore in Frameworks */ = {isa = PBXBuildFile; productRef = C0DE00020000000000000003 /* AndromedaCore */; };
 		C0DE00060000000000000006 /* CoordTransform+App.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00050000000000000005 /* CoordTransform+App.swift */; };
 		C0DE10050000000000000005 /* SettingsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE10030000000000000003 /* SettingsStore.swift */; };
 		C0DE10060000000000000006 /* SettingsSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE10040000000000000004 /* SettingsSnapshot.swift */; };
@@ -576,7 +576,7 @@
 			);
 			name = "Bookmark Location in Geranium";
 			packageProductDependencies = (
-				C0DE00020000000000000002 /* AndromedaCore */,
+				C0DE00020000000000000003 /* AndromedaCore */,
 			);
 			productName = "Bookmark Location in Geranium";
 			productReference = 796072DE2B4F4FAE00737B5D /* Bookmark Location in Geranium.appex */;
@@ -1295,6 +1295,10 @@
 			productName = AlertKit;
 		};
 		C0DE00020000000000000002 /* AndromedaCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = AndromedaCore;
+		};
+		C0DE00020000000000000003 /* AndromedaCore */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = AndromedaCore;
 		};

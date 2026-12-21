@@ -77,21 +77,26 @@ echo "Adding entitlements"
 ldid -S"$WORKING_LOCATION/entitlements.plist" "$TARGET_APP/$APPLICATION_NAME"
 # Inject into the Maps thingy
 ldid -S"$WORKING_LOCATION/Bookmark Location in Geranium/entitlements.plist" "$TARGET_APP/PlugIns/Bookmark Location in Geranium.appex/Bookmark Location in Geranium"
-# Sign embedded frameworks (e.g. Swift packages) so dyld does not reject unsigned binaries
-if [ -d "$TARGET_APP/Frameworks" ]; then
-    echo "Signing embedded frameworks"
-    for framework in "$TARGET_APP/Frameworks/"*.framework; do
-        [ -d "$framework" ] || continue
-        framework_binary="$framework/$(basename "$framework" .framework)"
-        if [ -f "$framework_binary" ]; then
-            ldid -S "$framework_binary"
-        fi
-    done
-    for dylib in "$TARGET_APP/Frameworks/"*.dylib; do
-        [ -f "$dylib" ] || continue
-        ldid -S "$dylib"
-    done
-fi
+# Sign any embedded frameworks or dylibs (including inside appex / nested frameworks)
+while IFS= read -r -d '' framework; do
+    exec_name=""
+    if [ -f "$framework/Info.plist" ]; then
+        exec_name=$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$framework/Info.plist" 2>/dev/null || true)
+    fi
+    if [ -z "$exec_name" ]; then
+        exec_name="$(basename "$framework" .framework)"
+    fi
+    framework_binary="$framework/$exec_name"
+    if [ -f "$framework_binary" ]; then
+        echo "Signing embedded framework: $framework_binary"
+        ldid -S "$framework_binary"
+    fi
+done < <(find "$TARGET_APP" -type d -name "*.framework" -print0)
+
+while IFS= read -r -d '' dylib; do
+    echo "Signing embedded dylib: $dylib"
+    ldid -S "$dylib"
+done < <(find "$TARGET_APP" -type f -name "*.dylib" -print0)
 # idk if this is usefull but uhm
 # ldid -S"$WORKING_LOCATION/Bookmark Location in Geranium/entitlements.plist" "$TARGET_APP/PlugIns/Bookmark Location in Geranium.appex/Bookmark Location in Geranium.debug.dylib"
 # ldid -S"$WORKING_LOCATION/entitlements.plist" "$TARGET_APP/RootHelper"

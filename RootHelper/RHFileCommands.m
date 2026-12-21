@@ -138,45 +138,52 @@ void cleanRestrictions(void)
 static NSString* RHFileArgument(int argc, char* argv[], int index)
 {
 	if (index >= argc || !argv[index]) return @"";
-	return [NSString stringWithUTF8String:argv[index]];
+	NSString *value = [NSString stringWithUTF8String:argv[index]];
+	return value ?: @"";
 }
 
 int RHCommandWriteData(int argc, char* argv[])
 {
 	NSString* source = RHFileArgument(argc, argv, 2);
 	NSString* destination = RHFileArgument(argc, argv, 3);
-	[source writeToFile:destination atomically:YES encoding:NSUTF8StringEncoding error:nil];
-	return RHExitCodeSuccess;
+	BOOL ok = [source writeToFile:destination atomically:YES encoding:NSUTF8StringEncoding error:nil];
+	return ok ? RHExitCodeSuccess : RHExitCodeFailure;
 }
 
 int RHCommandFileMove(int argc, char* argv[])
 {
 	NSString* source = RHFileArgument(argc, argv, 2);
 	NSString* destination = RHFileArgument(argc, argv, 3);
-	[[NSFileManager defaultManager] moveItemAtPath:source toPath:destination error:nil];
-	return RHExitCodeSuccess;
+	BOOL ok = [[NSFileManager defaultManager] moveItemAtPath:source toPath:destination error:nil];
+	return ok ? RHExitCodeSuccess : RHExitCodeFailure;
 }
 
 int RHCommandFileCopy(int argc, char* argv[])
 {
 	NSString* source = RHFileArgument(argc, argv, 2);
 	NSString* destination = RHFileArgument(argc, argv, 3);
-	[[NSFileManager defaultManager] copyItemAtPath:source toPath:destination error:nil];
-	return RHExitCodeSuccess;
+	BOOL ok = [[NSFileManager defaultManager] copyItemAtPath:source toPath:destination error:nil];
+	return ok ? RHExitCodeSuccess : RHExitCodeFailure;
 }
 
 int RHCommandMakeDirectory(int argc, char* argv[])
 {
 	NSString* path = RHFileArgument(argc, argv, 2);
-	[[NSFileManager defaultManager] createDirectoryAtPath:path withIntermediateDirectories:true attributes:nil error:nil];
-	return RHExitCodeSuccess;
+	BOOL ok = [[NSFileManager defaultManager] createDirectoryAtPath:path withIntermediateDirectories:true attributes:nil error:nil];
+	return ok ? RHExitCodeSuccess : RHExitCodeFailure;
 }
 
 int RHCommandRemoveItem(int argc, char* argv[])
 {
 	NSString* path = RHFileArgument(argc, argv, 2);
-	[[NSFileManager defaultManager] removeItemAtPath:path error:nil];
-	return RHExitCodeSuccess;
+	NSFileManager *fm = [NSFileManager defaultManager];
+	// Treating nonexistent paths as success preserves Cleaner and optional
+	// file cleanup (e.g. disabled.migrated) while still surfacing real errors.
+	if (![fm fileExistsAtPath:path]) {
+		return RHExitCodeSuccess;
+	}
+	BOOL ok = [fm removeItemAtPath:path error:nil];
+	return ok ? RHExitCodeSuccess : RHExitCodeFailure;
 }
 
 int RHCommandPermissionSet(int argc, char* argv[])
@@ -184,8 +191,8 @@ int RHCommandPermissionSet(int argc, char* argv[])
 	NSString* path = RHFileArgument(argc, argv, 2);
 	NSMutableDictionary* dict = [[NSMutableDictionary alloc] init];
 	[dict setObject:[NSNumber numberWithInt:511] forKey:NSFilePosixPermissions];
-	[[NSFileManager defaultManager] setAttributes:dict ofItemAtPath:path error:nil];
-	return RHExitCodeSuccess;
+	BOOL ok = [[NSFileManager defaultManager] setAttributes:dict ofItemAtPath:path error:nil];
+	return ok ? RHExitCodeSuccess : RHExitCodeFailure;
 }
 
 int RHCommandDaemonPerm(int argc, char* argv[])
@@ -194,8 +201,8 @@ int RHCommandDaemonPerm(int argc, char* argv[])
 	NSMutableDictionary* dict = [[NSMutableDictionary alloc] init];
 	// Octal file mode; the previous decimal literal 644 was actually 01204.
 	[dict setObject:[NSNumber numberWithInt:0644] forKey:NSFilePosixPermissions];
-	[[NSFileManager defaultManager] setAttributes:dict ofItemAtPath:path error:nil];
-	return RHExitCodeSuccess;
+	BOOL ok = [[NSFileManager defaultManager] setAttributes:dict ofItemAtPath:path error:nil];
+	return ok ? RHExitCodeSuccess : RHExitCodeFailure;
 }
 
 int RHCommandRebuildIconCache(int argc, char* argv[])

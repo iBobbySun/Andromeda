@@ -10,6 +10,7 @@ import SwiftUI
 struct CurrentlyDisabledDaemonView: View {
     @Environment(\.dismiss) var dismiss
     @State private var data: [String: Bool] = [:]
+    @State private var didLoadSuccessfully = false
     var body: some View {
         NavigationView {
             List {
@@ -33,19 +34,24 @@ struct CurrentlyDisabledDaemonView: View {
                             UIApplication.shared.alert(title:"Done !", body:"Please manually reboot your device", withButton: false)
                         } catch {
                             sendLog("Failed to reset disabled daemons: \(error.localizedDescription)")
-                            UIApplication.shared.alert(title: "Error", body: error.localizedDescription, withButton: false)
+                            UIApplication.shared.alert(title: "Error", body: error.localizedDescription)
                         }
                     }
                 }
             }
             .interactiveDismissDisabled()
             .navigationBarTitle("Manage")
-            .navigationBarItems(trailing:
-                Button("Save") {
+            .navigationBarItems(
+                leading: Button("Cancel") {
+                    PlistService.shared.discardWorkingDisabledPlist()
+                    close()
+                },
+                trailing: Button("Save") {
                     if saveIt() {
                         close()
                     }
                 }
+                .disabled(!didLoadSuccessfully)
             )
         }
         .onAppear {
@@ -55,20 +61,23 @@ struct CurrentlyDisabledDaemonView: View {
     private func loadIt() {
         do {
             data = try PlistService.shared.readWorkingDisabledDaemons()
+            didLoadSuccessfully = true
         } catch {
             data = [:]
+            didLoadSuccessfully = false
             sendLog("Failed to load disabled daemons: \(error.localizedDescription)")
-            UIApplication.shared.alert(title: "Error", body: error.localizedDescription, withButton: false)
+            UIApplication.shared.alert(title: "Error", body: error.localizedDescription)
         }
     }
     @discardableResult
     private func saveIt() -> Bool {
+        guard didLoadSuccessfully else { return false }
         do {
             try PlistService.shared.saveWorkingDisabledDaemons(data)
             return true
         } catch {
             sendLog("Failed to save disabled daemons: \(error.localizedDescription)")
-            UIApplication.shared.alert(title: "Error", body: error.localizedDescription, withButton: false)
+            UIApplication.shared.alert(title: "Error", body: error.localizedDescription)
             return false
         }
     }

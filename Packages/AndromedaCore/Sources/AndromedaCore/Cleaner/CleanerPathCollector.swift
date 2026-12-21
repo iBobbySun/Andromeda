@@ -79,6 +79,40 @@ public struct CleanerPathGroup: Equatable {
 }
 
 public enum CleanerPathCollector {
+    private static let protectedPaths: Set<String> = [
+        "/",
+        "/var",
+        "/private",
+        "/private/var",
+        "/var/mobile",
+        "/private/var/mobile",
+        "/var/mobile/Library",
+        "/private/var/mobile/Library",
+        "/var/mobile/Containers",
+        "/private/var/mobile/Containers",
+        "/System",
+        "/Library",
+        "/Applications",
+        "/usr",
+        "/bin",
+        "/sbin",
+        "/etc",
+        "/dev",
+    ]
+
+    /// Rejects empty, relative, parent-traversal, non-path error messages, and
+    /// broad system/root directories before passing paths to root removal.
+    public static func isSafePath(_ path: String) -> Bool {
+        let trimmed = path.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty,
+              trimmed.hasPrefix("/"),
+              !trimmed.split(separator: "/").contains("..") else {
+            return false
+        }
+        let standardized = (trimmed as NSString).standardizingPath
+        return !protectedPaths.contains(standardized)
+    }
+
     /// Ordered deletion plan matching the legacy cleanProcess sequence:
     /// Safari, General caches, OTA, Custom paths, App leftovers.
     ///

@@ -170,4 +170,18 @@ final class RouteCoreTests: XCTestCase {
         XCTAssertEqual(pair[1].latitude, b.latitude, accuracy: 1e-12)
         XCTAssertEqual(pair[1].longitude, b.longitude, accuracy: 1e-12)
     }
+
+    func testPositionIgnoresMismatchedPrecomputedCumulativeDistances() {
+        let route = [
+            CLLocationCoordinate2D(latitude: 39.9000, longitude: 116.4000),
+            CLLocationCoordinate2D(latitude: 39.9050, longitude: 116.4050),
+            CLLocationCoordinate2D(latitude: 39.9100, longitude: 116.4100),
+        ]
+        let expected = RouteInterpolator.position(atDistance: 300, along: route, cumulativeDistances: nil)
+        let actual = RouteInterpolator.position(atDistance: 300, along: route, cumulativeDistances: [0])
+        XCTAssertEqual(actual.latitude, expected.latitude, accuracy: 1e-12)
+        XCTAssertEqual(actual.longitude, expected.longitude, accuracy: 1e-12)
+        XCTAssertEqual(actual.progress, expected.progress, accuracy: 1e-12)
+        XCTAssertEqual(actual.finished, expected.finished)
+    }
 }

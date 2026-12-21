@@ -60,7 +60,14 @@ struct SettingsSnapshot: Equatable {
             defaults.string(forKey: key) ?? defaultValue
         }
 
-        let usrUUIDDefault = UIDevice.current.identifierForVendor?.uuidString ?? "unknown"
+        let usrUUID: String
+        if let stored = defaults.string(forKey: SettingsKeys.usrUUID) {
+            usrUUID = stored
+        } else if Thread.isMainThread {
+            usrUUID = UIDevice.current.identifierForVendor?.uuidString ?? "unknown"
+        } else {
+            usrUUID = "unknown"
+        }
         return SettingsSnapshot(
             tsBypass: boolValue(SettingsKeys.tsBypass, default: false),
             updBypass: boolValue(SettingsKeys.updBypass, default: false),
@@ -70,7 +77,7 @@ struct SettingsSnapshot: Equatable {
             keepCheckBoxesC: boolValue(SettingsKeys.keepCheckBoxesC, default: true),
             locSimAttemptNB: intValue(SettingsKeys.locSimAttemptNB, default: 1),
             locSimMultipleAttempts: boolValue(SettingsKeys.locSimMultipleAttempts, default: false),
-            usrUUID: stringValue(SettingsKeys.usrUUID, default: usrUUIDDefault),
+            usrUUID: usrUUID,
             languageCode: stringValue(SettingsKeys.languageCode, default: ""),
             defaultTab: intValue(SettingsKeys.defaultTab, default: 1),
             firstCleanerTime: boolValue(SettingsKeys.firstCleanerTime, default: true),

@@ -201,4 +201,46 @@ final class CleanerTests: XCTestCase {
         XCTAssertEqual(remover.removed, ["/var/yt", "/var/tiktok"])
         XCTAssertEqual(progress, [0.2, 0.5, 0.6, 0.8, 0.8, -99])
     }
+
+    // MARK: - Path safety
+
+    func testIsSafePathRejectsDangerousAndInvalidPaths() {
+        let rejected = [
+            "",
+            "   ",
+            "/",
+            "/var",
+            "/var/",
+            "/var/mobile",
+            "/var/mobile/",
+            "/private/var/mobile",
+            "/var/mobile/Library",
+            "/var/mobile/Containers",
+            "/System",
+            "/Library",
+            "/Applications",
+            "/usr",
+            "/bin",
+            "/sbin",
+            "/etc",
+            "/dev",
+            "relative/path",
+            "/var/tmp/../..",
+            "App com.foo cannot be found, is a system app, or is not installed.",
+        ]
+        for path in rejected {
+            XCTAssertFalse(CleanerPathCollector.isSafePath(path), "Expected unsafe: \(path)")
+        }
+
+        let accepted = [
+            "/var/tmp/",
+            "/var/log/",
+            "/var/mobile/Library/Caches/",
+            "/var/mobile/Library/Logs/",
+            "/custom/a",
+        ]
+        for path in accepted {
+            XCTAssertTrue(CleanerPathCollector.isSafePath(path), "Expected safe: \(path)")
+        }
+    }
 }

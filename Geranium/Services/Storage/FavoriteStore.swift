@@ -42,24 +42,32 @@ final class FavoriteStore {
 
     @discardableResult
     func update(at index: Int, with place: FavoritePlace) -> Bool {
-        var raw = rawDictionaries()
-        guard index >= 0, index < raw.count else { return false }
-        raw[index] = place.legacyDictionary
-        return write(raw)
+        let raw = rawDictionaries()
+        guard let updated = FavoritePlace.updatingLegacyArray(raw, atValidIndex: index, with: place) else {
+            return false
+        }
+        return write(updated)
     }
 
     @discardableResult
     func delete(at index: Int) -> Bool {
-        var raw = rawDictionaries()
-        guard index >= 0, index < raw.count else { return false }
-        raw.remove(at: index)
-        return write(raw)
+        let raw = rawDictionaries()
+        guard let updated = FavoritePlace.deletingFromLegacyArray(raw, atValidIndex: index) else {
+            return false
+        }
+        return write(updated)
     }
 
     func move(fromOffsets source: IndexSet, toOffset destination: Int) {
-        var raw = rawDictionaries()
-        raw.move(fromOffsets: source, toOffset: destination)
-        write(raw)
+        let raw = rawDictionaries()
+        guard let updated = FavoritePlace.movingInLegacyArray(
+            raw,
+            fromValidOffsets: source,
+            toValidOffset: destination
+        ) else {
+            return
+        }
+        write(updated)
     }
 
     @discardableResult

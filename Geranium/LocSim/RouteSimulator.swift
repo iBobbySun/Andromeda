@@ -79,13 +79,27 @@ class RouteSimulator: NSObject, ObservableObject {
         super.init()
         playback.onLocation = { [weak self] wgsCoordinate in
             let displayCoord = CoordTransform.wgs84ToMap(wgsCoordinate, mode: .current)
-            self?.currentPosition = displayCoord
+            let update: () -> Void = { [weak self] in
+                self?.currentPosition = displayCoord
+            }
+            if Thread.isMainThread {
+                update()
+            } else {
+                DispatchQueue.main.async(execute: update)
+            }
         }
         playback.onProgress = { [weak self] index, totalPoints, progress in
-            guard let self = self else { return }
-            self.currentPointIndex = index
-            self.totalPoints = totalPoints
-            self.progress = progress
+            let update = { [weak self] in
+                guard let self = self else { return }
+                self.currentPointIndex = index
+                self.totalPoints = totalPoints
+                self.progress = progress
+            }
+            if Thread.isMainThread {
+                update()
+            } else {
+                DispatchQueue.main.async(execute: update)
+            }
         }
         playback.onFinished = { [weak self] in
             guard let self = self else { return }
@@ -236,6 +250,7 @@ class RouteSimulator: NSObject, ObservableObject {
     }
 
     func updateSpeedAndMode(mode: TravelMode, speedMult: Double) {
+        guard !isSimulating else { return }
         travelMode = mode
         speedMultiplier = speedMult
         guard !rawWgs84Coordinates.isEmpty else { return }
@@ -286,6 +301,7 @@ class RouteSimulator: NSObject, ObservableObject {
     }
 
     func togglePause() {
+        guard isSimulating else { return }
         isPaused = playback.togglePause()
     }
 

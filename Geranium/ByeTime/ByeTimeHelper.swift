@@ -86,20 +86,14 @@ func DisableScreenTime(screentimeagentd: Bool, usagetrackingd: Bool, homed: Bool
         UIApplication.shared.alert(title: "Done !", body: "Please manually reboot your device", withButton: false)
     } catch {
         sendLog("BYETIME_DISABLE_ERR: \(error.localizedDescription)")
-        UIApplication.shared.alert(title: "Error", body: "Failed to update disabled daemons. Please try again.", withButton: false)
+        UIApplication.shared.alert(title: "Error", body: "Failed to update disabled daemons. Please try again.")
     }
 }
 
 func enableBack() {
     if !FileManager.default.fileExists(atPath: STBckPath) {
         UIApplication.shared.confirmAlert(title: "Backup file not found.", body: "Do you want to look for other backup files (Cowabunga or TrollBox) ?", onOK: {
-            do {
-                if FileManager.default.fileExists(atPath: STString) {
-                    try FileManager.default.removeItem(atPath: STString)
-                }
-            } catch {
-                sendLog("BYETIME_REMOVE_ERR: \(error.localizedDescription)")
-            }
+            removeScreenTimePreferences()
             if FileManager.default.fileExists(atPath: "/var/mobile/Library/Preferences/live.cclerc.ScreenTimeAgent.plist") {
                 restoreScreenTimePreferences(from: "/var/mobile/Library/Preferences/live.cclerc.ScreenTimeAgent.plist")
             }
@@ -114,25 +108,35 @@ func enableBack() {
         }, noCancel: false)
     }
     else {
-        do {
-            if FileManager.default.fileExists(atPath: STString) {
-                try FileManager.default.removeItem(atPath: STString)
-            }
-        } catch {
-            sendLog("BYETIME_REMOVE_ERR: \(error.localizedDescription)")
-        }
+        removeScreenTimePreferences()
         restoreScreenTimePreferences(from: STBckPath)
     }
 }
 
-private func restoreScreenTimePreferences(from backupPath: String) {
-    do {
-        try FileManager.default.copyItem(atPath: backupPath, toPath: STString)
-        doStuff()
-    } catch {
-        sendLog("ST_REENABLE_COPY_ERR: \(error.localizedDescription)")
-        UIApplication.shared.alert(title: "Error", body: "Failed to restore Screen Time preferences.", withButton: false)
+private func removeScreenTimePreferences() {
+    guard FileManager.default.fileExists(atPath: STString) else { return }
+    let removeResult = DaemonClient.shared.removeItem(at: STPath)
+    if !removeResult.succeeded {
+        do {
+            try FileManager.default.removeItem(atPath: STString)
+        } catch {
+            sendLog("BYETIME_REMOVE_ERR: \(error.localizedDescription)")
+        }
     }
+}
+
+private func restoreScreenTimePreferences(from backupPath: String) {
+    let copyResult = DaemonClient.shared.copy(from: URL(fileURLWithPath: backupPath), to: STPath)
+    if !copyResult.succeeded {
+        sendLog("ST_REENABLE_COPY_ERR: filecopy failed with code \(copyResult.exitCode)")
+        do {
+            try FileManager.default.copyItem(atPath: backupPath, toPath: STString)
+        } catch {
+            sendLog("ST_REENABLE_COPY_ERR: \(error.localizedDescription)")
+        }
+    }
+    // Always proceed so the four launchd daemons can still be re-enabled.
+    doStuff()
 }
 
 func doStuff() {
@@ -142,6 +146,6 @@ func doStuff() {
         UIApplication.shared.alert(title: "Done !", body: "Please manually reboot your device", withButton: false)
     } catch {
         sendLog("ST_REENABLE_ERR_PLIST: \(error.localizedDescription)")
-        UIApplication.shared.alert(title: "Error", body: "Failed to update disabled daemons. Please try again.", withButton: false)
+        UIApplication.shared.alert(title: "Error", body: "Failed to update disabled daemons. Please try again.")
     }
 }
