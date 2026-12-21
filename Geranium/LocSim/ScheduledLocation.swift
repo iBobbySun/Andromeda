@@ -23,13 +23,7 @@ extension ScheduleRepeatRule {
     }
 }
 
-enum ScheduledAction: String, Codable, CaseIterable, Identifiable {
-    case setLocation
-    case simulateRoute
-    case stopSimulation
-
-    var id: String { rawValue }
-
+extension ScheduledAction {
     var localizedTitle: String {
         switch self {
         case .setLocation: return String(localized: "Set Location")
@@ -176,11 +170,11 @@ struct ScheduledLocation: Codable, Identifiable, Equatable {
     }
 
     var resolvedSpeedMultiplier: Double {
-        min(max(routeSpeedMultiplier ?? 1.0, 0.1), 10.0)
+        SpeedModel.clampedMultiplier(routeSpeedMultiplier ?? 1.0)
     }
 
     var effectiveSpeedMps: Double {
-        max(resolvedTravelMode.speed * resolvedSpeedMultiplier, 0.1)
+        SpeedModel.effectiveSpeed(mode: resolvedTravelMode, speedMultiplier: resolvedSpeedMultiplier)
     }
 
     var effectiveDurationSeconds: TimeInterval {
@@ -656,7 +650,7 @@ final class ScheduledLocationManager: ObservableObject {
     func saveRouteCoordinates(_ coords: [CLLocationCoordinate2D], for taskID: UUID) {
         let simplified: [CLLocationCoordinate2D]
         if coords.count > 2000 {
-            simplified = SavedRouteManager.simplifyDouglasPeucker(coords, toleranceMeters: 1.5)
+            simplified = DouglasPeucker.simplify(coords, toleranceMeters: 1.5)
         } else {
             simplified = coords
         }
@@ -901,7 +895,7 @@ final class ScheduledLocationManager: ObservableObject {
         let travelMode = existingTask?.resolvedTravelMode
             ?? daemonStatus?.activeRoute?.resolvedTravelMode
             ?? .driving
-        let effectiveSpeed = max(travelMode.speed * clamped, 0.1)
+        let effectiveSpeed = SpeedModel.effectiveSpeed(mode: travelMode, speedMultiplier: clamped)
         let stopOnArrival = existingTask?.stopOnArrival ?? daemonStatus?.activeRoute?.stopOnArrival ?? false
         let taskName = existingTask?.name ?? daemonStatus?.activeRoute?.taskName ?? ""
 
@@ -938,7 +932,7 @@ final class ScheduledLocationManager: ObservableObject {
     func updateActiveDaemonRouteSettings(task: ScheduledLocation) {
         guard task.action == .simulateRoute else { return }
         let clamped = (task.resolvedSpeedMultiplier * 10.0).rounded() / 10.0
-        let effectiveSpeed = max(task.resolvedTravelMode.speed * clamped, 0.1)
+        let effectiveSpeed = SpeedModel.effectiveSpeed(mode: task.resolvedTravelMode, speedMultiplier: clamped)
 
         writeRouteControl([
             "taskID": task.id.uuidString,
@@ -960,7 +954,7 @@ final class ScheduledLocationManager: ObservableObject {
 
     func projectedEndDate(for active: ActiveDaemonRoute, atSpeedMultiplier multiplier: Double, now: Date = Date()) -> Date {
         let clamped = min(max(multiplier, 0.1), 10.0)
-        let speedMps = max(active.resolvedTravelMode.speed * clamped, 0.1)
+        let speedMps = SpeedModel.effectiveSpeed(mode: active.resolvedTravelMode, speedMultiplier: clamped)
         let remainingDist: Double
         if let total = active.totalDistance, total > 0 {
             let traveled = active.traveledDistance ?? (total * active.progress)
