@@ -156,10 +156,10 @@ func directorySize(at url: URL) -> Int64 {
             }
 
             if isDir.boolValue {
-                RootHelper.setPermission(url: item)
+                DaemonClient.shared.setPermission(url: item)
                 totalSize += directorySize(at: item)
             } else {
-                RootHelper.setPermission(url: item)
+                DaemonClient.shared.setPermission(url: item)
                 
                 if let fileSize = (try? fileManager.attributesOfItem(atPath: item.path)[.size]) as? Int64 {
                     totalSize += fileSize
@@ -176,14 +176,16 @@ func directorySize(at url: URL) -> Int64 {
 
 
 func deleteContentsOfDirectory(atPath path: String) -> String {
-        var log = RootHelper.setPermission(url: URL(fileURLWithPath: path))
-        print(log)
-        let log2 = RootHelper.removeItem(at: URL(fileURLWithPath: path))
-        log = RootHelper.createDirectory(at: URL(fileURLWithPath: path))
-        print(log2)
+        let client = DaemonClient.shared
+        let permissionResult = client.setPermission(url: URL(fileURLWithPath: path))
+        print(permissionResult)
+        let removeResult = client.removeItem(at: URL(fileURLWithPath: path))
+        let directoryResult = client.createDirectory(at: URL(fileURLWithPath: path))
+        print(removeResult)
+        print(directoryResult)
     // set perms again else things won't work properly for mobile registered paths
-        log = RootHelper.setPermission(url: URL(fileURLWithPath: path))
-        print(log)
+        let finalPermissionResult = client.setPermission(url: URL(fileURLWithPath: path))
+        print(finalPermissionResult)
         print("Contents of directory \(path) deleted")
-        return(log2)
+        return("\(removeResult.exitCode)")
 }

@@ -8,11 +8,10 @@
 import Foundation
 
 func daemonManagement(key: String, value: Bool, plistPath: String) {
-    var result = ""
     // copy plist
-    var error = RootHelper.copy(from: URL(fileURLWithPath: plistPath), to: URL(fileURLWithPath: "/var/mobile/Documents/disabled.plist"))
+    var error = DaemonClient.shared.copy(from: URL(fileURLWithPath: plistPath), to: URL(fileURLWithPath: "/var/mobile/Documents/disabled.plist"))
     print(error)
-    error = RootHelper.setPermission(url: URL(fileURLWithPath: "/var/mobile/Documents/disabled.plist"))
+    error = DaemonClient.shared.setPermission(url: URL(fileURLWithPath: "/var/mobile/Documents/disabled.plist"))
     guard let plistData = FileManager.default.contents(atPath: "/var/mobile/Documents/disabled.plist"),
           var plistDictionary = try? PropertyListSerialization.propertyList(from: plistData, options: [], format: nil) as? NSMutableDictionary
     else {
@@ -32,14 +31,14 @@ func daemonManagement(key: String, value: Bool, plistPath: String) {
     }
     // we need to do shit with roothelper
     print("roothelper")
-    result = RootHelper.removeItem(at: URL(fileURLWithPath: plistPath))
-    print(result)
+    let removeResult = DaemonClient.shared.removeItem(at: URL(fileURLWithPath: plistPath))
+    print(removeResult)
     print("roothelper2")
-    result = RootHelper.move(from: URL(fileURLWithPath :"/var/mobile/Documents/disabled.plist"), to: URL(fileURLWithPath: plistPath))
-    if result != "0" {
-        sendLog("error while deleting daemon. roothelper returned \(result)")
+    let moveResult = DaemonClient.shared.move(from: URL(fileURLWithPath :"/var/mobile/Documents/disabled.plist"), to: URL(fileURLWithPath: plistPath))
+    if !moveResult.succeeded {
+        sendLog("error while deleting daemon. roothelper returned \(moveResult.exitCode)")
     }
-    RootHelper.setDaemonPermission(url: URL(fileURLWithPath: plistPath))
-    RootHelper.removeItem(at: URL(fileURLWithPath: "/var/mobile/Documents/disabled.plist"))
-    print(result)
+    DaemonClient.shared.setDaemonPermission(url: URL(fileURLWithPath: plistPath))
+    DaemonClient.shared.removeItem(at: URL(fileURLWithPath: "/var/mobile/Documents/disabled.plist"))
+    print(moveResult)
 }

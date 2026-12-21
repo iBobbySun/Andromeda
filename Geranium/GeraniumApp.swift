@@ -17,7 +17,7 @@ struct GeraniumApp: App {
                     if checkSandbox(), !appSettings.tsBypass, !appSettings.isFirstRun {
                         UIApplication.shared.alert(title:"Andromeda wasn't installed with TrollStore", body:"Unable to create test file. The app cannot work without the correct entitlements. Please use TrollStore to install it.", withButton:true)
                     }
-                    _ = RootHelper.loadMCM()
+                    _ = DaemonClient.shared.loadMCM()
                     ScheduledLocationManager.shared.refreshDiagnostics()
                 }
                 .sheet(isPresented: $appSettings.isFirstRun) {

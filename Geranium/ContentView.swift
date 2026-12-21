@@ -22,7 +22,7 @@ struct ContentView: View {
                 }
                 .tag(2)
                 .onAppear {
-                    RootHelper.removeItem(at: URL(fileURLWithPath: "/var/mobile/Documents/disabled.plist"))
+                    DaemonClient.shared.removeItem(at: URL(fileURLWithPath: "/var/mobile/Documents/disabled.plist"))
                 }
             LocSimView()
                 .tabItem {

@@ -11,7 +11,6 @@ struct CurrentlyDisabledDaemonView: View {
     let plistPath = "/var/mobile/Documents/disabled.plist"
     @Environment(\.dismiss) var dismiss
     @State private var data: [String: Bool] = [:]
-    @State private var result: String = ""
     var body: some View {
         NavigationView {
             List {
@@ -29,10 +28,10 @@ struct CurrentlyDisabledDaemonView: View {
                 }
                 Section(header: Text("Screwed up ?"), footer: Text("Delete currently disabled daemon list, and start-over. iOS will generate the file back from scratch next reboot.")) {
                     Button("Reset") {
-                        result = RootHelper.removeItem(at: URL(fileURLWithPath: "/var/mobile/Documents/disabled.plist"))
-                        result = RootHelper.copy(from: URL(fileURLWithPath: "/var/db/com.apple.xpc.launchd/disabled.plist"), to: URL(fileURLWithPath: "/var/mobile/Documents/disabled.gerackup"))
-                        result = RootHelper.removeItem(at: URL(fileURLWithPath: "/var/db/com.apple.xpc.launchd/disabled.plist"))
-                        result = RootHelper.removeItem(at: URL(fileURLWithPath: "/var/db/com.apple.xpc.launchd/disabled.migrated"))
+                        _ = DaemonClient.shared.removeItem(at: URL(fileURLWithPath: "/var/mobile/Documents/disabled.plist"))
+                        _ = DaemonClient.shared.copy(from: URL(fileURLWithPath: "/var/db/com.apple.xpc.launchd/disabled.plist"), to: URL(fileURLWithPath: "/var/mobile/Documents/disabled.gerackup"))
+                        _ = DaemonClient.shared.removeItem(at: URL(fileURLWithPath: "/var/db/com.apple.xpc.launchd/disabled.plist"))
+                        _ = DaemonClient.shared.removeItem(at: URL(fileURLWithPath: "/var/db/com.apple.xpc.launchd/disabled.migrated"))
                         data = [:]
                         UIApplication.shared.alert(title:"Done !", body:"Please manually reboot your device", withButton: false)
                     }
@@ -58,10 +57,10 @@ struct CurrentlyDisabledDaemonView: View {
     }
     private func saveIt() {
         (data as NSDictionary).write(toFile: plistPath, atomically: true)
-        print(result)
-        var result = RootHelper.removeItem(at: URL(fileURLWithPath: "/var/db/com.apple.xpc.launchd/disabled.plist"))
-        result = RootHelper.move(from: URL(fileURLWithPath: "/var/mobile/Documents/disabled.plist"), to: URL(fileURLWithPath: "/var/db/com.apple.xpc.launchd/disabled.plist"))
-        print(result)
+        let removeResult = DaemonClient.shared.removeItem(at: URL(fileURLWithPath: "/var/db/com.apple.xpc.launchd/disabled.plist"))
+        let moveResult = DaemonClient.shared.move(from: URL(fileURLWithPath: "/var/mobile/Documents/disabled.plist"), to: URL(fileURLWithPath: "/var/db/com.apple.xpc.launchd/disabled.plist"))
+        print(removeResult)
+        print(moveResult)
     }
     
     private func removeDaemon(key: String) {
