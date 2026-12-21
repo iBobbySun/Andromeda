@@ -768,7 +768,7 @@ final class ScheduledLocationManager: ObservableObject {
     /// Updates speed for a currently running scheduled route seamlessly (no position jump)
     /// and persists the new speed back to the task configuration.
     func updateActiveDaemonRouteSpeed(taskID: UUID, speedMultiplier: Double) {
-        let clamped = (min(max(speedMultiplier, 0.1), 10.0) * 10.0).rounded() / 10.0
+        let clamped = (SpeedModel.clampedMultiplier(speedMultiplier) * 10.0).rounded() / 10.0
         let existingTask = tasks.first(where: { $0.id == taskID })
         let travelMode = existingTask?.resolvedTravelMode
             ?? daemonStatus?.activeRoute?.resolvedTravelMode
@@ -831,7 +831,7 @@ final class ScheduledLocationManager: ObservableObject {
     }
 
     func projectedEndDate(for active: ActiveDaemonRoute, atSpeedMultiplier multiplier: Double, now: Date = Date()) -> Date {
-        let clamped = min(max(multiplier, 0.1), 10.0)
+        let clamped = SpeedModel.clampedMultiplier(multiplier)
         let speedMps = SpeedModel.effectiveSpeed(mode: active.resolvedTravelMode, speedMultiplier: clamped)
         let remainingDist: Double
         if let total = active.totalDistance, total > 0 {
@@ -1253,7 +1253,7 @@ final class ScheduledLocationManager: ObservableObject {
             var speedMps = (rawRoute["speedMps"] as? NSNumber)?.doubleValue ?? matchedTask?.effectiveSpeedMps ?? resolvedMode.speed
             var speedMultiplier = (rawRoute["speedMultiplier"] as? NSNumber)?.doubleValue
                 ?? matchedTask?.resolvedSpeedMultiplier
-                ?? min(max(speedMps / max(resolvedMode.speed, 0.1), 0.1), 10.0)
+                ?? SpeedModel.clampedMultiplier(speedMps / max(resolvedMode.speed, 0.1))
             let traveledDistance = (rawRoute["traveledDistance"] as? NSNumber)?.doubleValue
             let totalDistance = (rawRoute["totalDistance"] as? NSNumber)?.doubleValue ?? matchedTask?.routeDistance
             let stopOnArrival = (rawRoute["stopOnArrival"] as? NSNumber)?.boolValue ?? matchedTask?.stopOnArrival ?? false
@@ -1298,7 +1298,7 @@ final class ScheduledLocationManager: ObservableObject {
                     startedAt: startedAt,
                     estimatedEndAt: estimatedEndAt,
                     progress: min(max(progress, 0), 1),
-                    speedMultiplier: min(max(speedMultiplier, 0.1), 10.0),
+                    speedMultiplier: SpeedModel.clampedMultiplier(speedMultiplier),
                     speedMps: max(speedMps, 0.1),
                     traveledDistance: traveledDistance,
                     totalDistance: totalDistance,

@@ -27,7 +27,7 @@ struct ProgressBar: View {
                                    maxWidth: self.getProgressBarWidth(geometry: geometry))
                             .opacity(0)
                             .background(Color.accentColor)
-                            .animation(.default)
+                            .animation(.default, value: value)
                             .cornerRadius(25)
                     }
                     .frame(height: 10)

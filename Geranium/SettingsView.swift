@@ -10,7 +10,6 @@ import AlertKit
 import AndromedaCore
 
 struct SettingsView: View {
-    @State var defaultTab = SettingsSnapshot.current().defaultTab
     @State var DebugStuff: Bool = false
     @State var MinimCal: String = ""
     @State var LocSimTries: String = ""
@@ -208,15 +207,14 @@ struct SettingsView: View {
                 
                 // MARK: - Startup
                 Section(header: Label("Startup", systemImage: "play"), footer: Text("Customize startup behavior.")) {
-                    Picker("Default Tab", selection: $defaultTab) {
+                    Picker("Default Tab", selection: $appSettings.defaultTab) {
                         ForEach(Array(defaultTabList.keys).sorted(), id: \.self) { key in
                             Text(defaultTabList[key] ?? "")
                                 .tag(key)
                         }
                     }
                     .pickerStyle(.menu)
-                    .onChange(of: defaultTab) { newValue in
-                        appSettings.defaultTab = defaultTab
+                    .onChange(of: appSettings.defaultTab) { _ in
                         UIApplication.shared.confirmAlert(title: "Restart Required", body: "The app needs to restart.", onOK: {
                             exitGracefully()
                         }, noCancel: true)

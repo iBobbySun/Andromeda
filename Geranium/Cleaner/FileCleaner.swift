@@ -43,7 +43,7 @@ enum CleanerService {
             if lowSize {
                 usleep(500000)
             }
-            let resolvedCatalog = catalog ?? CleanerPaths.catalog
+            let resolvedCatalog = catalog ?? CleanerPaths.catalog(for: selection)
             let resolvedCustomPaths = customPaths ?? CustomPathsStore.load()
             let plan = CleanerPathCollector.collectPlan(
                 selection: selection,

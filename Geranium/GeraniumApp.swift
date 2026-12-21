@@ -8,7 +8,7 @@
 import SwiftUI
 @main
 struct GeraniumApp: App {
-    @StateObject private var appSettings = SettingsStore.shared
+    @ObservedObject private var appSettings = SettingsStore.shared
     var body: some Scene {
         WindowGroup {
             ContentView()

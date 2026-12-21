@@ -72,7 +72,7 @@ struct DaemonView: View {
                         }
                     }
                 }
-                .animation(.easeInOut)
+                .animation(.easeInOut, value: toDisable)
             }
         }
         .searchable(text: $searchText)

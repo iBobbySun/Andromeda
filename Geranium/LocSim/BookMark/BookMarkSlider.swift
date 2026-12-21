@@ -69,25 +69,29 @@ struct BookMarkSlider: View {
                                 textFieldPlaceHolder: String(localized: "Example...")
                             ) { enteredText, _ in
                                 let bookmarkName = enteredText ?? "Unknown"
-                                FavoriteStore.shared.add(FavoritePlace(name: bookmarkName, latitude: lat, longitude: long))
-                                successVibrate()
-                                result = true
+                                let added = FavoriteStore.shared.add(FavoritePlace(name: bookmarkName, latitude: lat, longitude: long))
+                                result = added
+                                if added {
+                                    successVibrate()
+                                }
                                 bookmarks = BookMarkSlider.loadBookmarks()
                             }
 
                         } else {
                             UIApplication.shared.confirmAlert(title: "Your position is set to 0", body: "Are you sure you want to continue? This might be a mistake; try picking somewhere on the map", onOK: {
                                 UIApplication.shared.TextFieldAlert(title: "Enter bookmark name", textFieldPlaceHolder: "Example...", completion: { enteredText, _ in
-                                    FavoriteStore.shared.add(FavoritePlace(name: enteredText ?? "Unknown", latitude: lat, longitude: long))
-                                    successVibrate()
-                                    result = true
+                                    let added = FavoriteStore.shared.add(FavoritePlace(name: enteredText ?? "Unknown", latitude: lat, longitude: long))
+                                    result = added
+                                    if added {
+                                        successVibrate()
+                                        AlertKitAPI.present(
+                                            title: "Added !",
+                                            icon: .done,
+                                            style: .iOS17AppleMusic,
+                                            haptic: .success
+                                        )
+                                    }
                                     bookmarks = BookMarkSlider.loadBookmarks()
-                                    AlertKitAPI.present(
-                                        title: "Added !",
-                                        icon: .done,
-                                        style: .iOS17AppleMusic,
-                                        haptic: .success
-                                    )
                                 })
                             }, noCancel: false)
                         }

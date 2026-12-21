@@ -33,6 +33,22 @@ final class PlistSupportTests: XCTestCase {
         }
     }
 
+    func testDecodeBinaryPlistDictionary() throws {
+        let original: [String: Any] = [
+            "AllowPairing": true,
+            "ConfigurationSource": 2,
+            "OrganizationName": "Andromeda Binary",
+            "Nested": ["flag": false],
+        ]
+        let binaryData = try PropertyListSerialization.data(fromPropertyList: original, format: .binary, options: 0)
+        let decoded = try PlistCoding.decodeDictionary(from: binaryData)
+
+        XCTAssertEqual(decoded["AllowPairing"] as? Bool, true)
+        XCTAssertEqual(decoded["ConfigurationSource"] as? Int, 2)
+        XCTAssertEqual(decoded["OrganizationName"] as? String, "Andromeda Binary")
+        XCTAssertEqual((decoded["Nested"] as? [String: Bool])?["flag"], false)
+    }
+
     // MARK: - SupervisionConfiguration
 
     func testSupervisionDefaultsMatchLegacyPlist() {
