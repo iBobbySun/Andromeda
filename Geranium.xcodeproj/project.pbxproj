@@ -31,6 +31,10 @@
 		C0DE00060000000000000006 /* CoordTransform+App.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00050000000000000005 /* CoordTransform+App.swift */; };
 		C0DE10050000000000000005 /* SettingsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE10030000000000000003 /* SettingsStore.swift */; };
 		C0DE10060000000000000006 /* SettingsSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE10040000000000000004 /* SettingsSnapshot.swift */; };
+		C0DE20070000000000000007 /* AppGroupPaths.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE20030000000000000003 /* AppGroupPaths.swift */; };
+		C0DE20080000000000000008 /* JSONFileStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE20040000000000000004 /* JSONFileStore.swift */; };
+		C0DE20090000000000000009 /* StorageLogging.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE20050000000000000005 /* StorageLogging.swift */; };
+		C0DE20100000000000000010 /* FavoriteStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE20060000000000000006 /* FavoriteStore.swift */; };
 		C0DE00070000000000000007 /* CoordTransform+App.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00050000000000000005 /* CoordTransform+App.swift */; };
 		C0DE00090000000000000009 /* GPXDocumentPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00080000000000000008 /* GPXDocumentPicker.swift */; };
 		7989FD032B347EEA00FBAB8D /* LocSimView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7989FD022B347EEA00FBAB8D /* LocSimView.swift */; };
@@ -170,6 +174,10 @@
 		C0DE00050000000000000005 /* CoordTransform+App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CoordTransform+App.swift"; sourceTree = "<group>"; };
 		C0DE10030000000000000003 /* SettingsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsStore.swift; sourceTree = "<group>"; };
 		C0DE10040000000000000004 /* SettingsSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsSnapshot.swift; sourceTree = "<group>"; };
+		C0DE20030000000000000003 /* AppGroupPaths.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppGroupPaths.swift; sourceTree = "<group>"; };
+		C0DE20040000000000000004 /* JSONFileStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JSONFileStore.swift; sourceTree = "<group>"; };
+		C0DE20050000000000000005 /* StorageLogging.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StorageLogging.swift; sourceTree = "<group>"; };
+		C0DE20060000000000000006 /* FavoriteStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FavoriteStore.swift; sourceTree = "<group>"; };
 		C0DE00080000000000000008 /* GPXDocumentPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GPXDocumentPicker.swift; sourceTree = "<group>"; };
 		F82C58072E37790100F76DFA /* RouteSimView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RouteSimView.swift; sourceTree = "<group>"; };
 		FAA456D12B265FEA00FC7287 /* Geranium.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Geranium.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -342,6 +350,7 @@
 		C0DE10010000000000000001 /* Services */ = {
 			isa = PBXGroup;
 			children = (
+				C0DE20020000000000000002 /* Storage */,
 				C0DE10020000000000000002 /* Settings */,
 			);
 			path = Services;
@@ -354,6 +363,17 @@
 				C0DE10040000000000000004 /* SettingsSnapshot.swift */,
 			);
 			path = Settings;
+			sourceTree = "<group>";
+		};
+		C0DE20020000000000000002 /* Storage */ = {
+			isa = PBXGroup;
+			children = (
+				C0DE20030000000000000003 /* AppGroupPaths.swift */,
+				C0DE20040000000000000004 /* JSONFileStore.swift */,
+				C0DE20050000000000000005 /* StorageLogging.swift */,
+				C0DE20060000000000000006 /* FavoriteStore.swift */,
+			);
+			path = Storage;
 			sourceTree = "<group>";
 		};
 		FAA456D32B265FEA00FC7287 /* Geranium */ = {
@@ -663,6 +683,10 @@
 				C0DE00060000000000000006 /* CoordTransform+App.swift in Sources */,
 				C0DE10050000000000000005 /* SettingsStore.swift in Sources */,
 				C0DE10060000000000000006 /* SettingsSnapshot.swift in Sources */,
+				C0DE20070000000000000007 /* AppGroupPaths.swift in Sources */,
+				C0DE20080000000000000008 /* JSONFileStore.swift in Sources */,
+				C0DE20090000000000000009 /* StorageLogging.swift in Sources */,
+				C0DE20100000000000000010 /* FavoriteStore.swift in Sources */,
 				790301C52B3794480044E30A /* SettingsView.swift in Sources */,
 				79DF26992B31C90C005D81D2 /* WelcomeView.swift in Sources */,
 				7989FD032B347EEA00FBAB8D /* LocSimView.swift in Sources */,

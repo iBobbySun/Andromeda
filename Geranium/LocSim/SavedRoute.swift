@@ -73,36 +73,30 @@ class SavedRouteManager: ObservableObject {
 
     @Published var routes: [SavedRoute] = []
 
-    private let fileName = "saved_routes.json"
+    private let store = JSONFileStore<[SavedRoute]>(
+        url: AppGroupPaths.fileURL(named: "saved_routes.json")
+    )
 
     init() {
         load()
     }
 
-    private var storageURL: URL {
-        if let groupURL = FileManager.default.containerURL(
-            forSecurityApplicationGroupIdentifier: sharedUserDefaultsSuiteName
-        ) {
-            return groupURL.appendingPathComponent(fileName)
-        }
-        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!
-        return docs.appendingPathComponent(fileName)
-    }
-
     func load() {
-        let url = storageURL
-        guard FileManager.default.fileExists(atPath: url.path),
-              let data = try? Data(contentsOf: url),
-              let decoded = try? JSONDecoder().decode([SavedRoute].self, from: data) else {
-            return
+        do {
+            if let decoded = try store.load() {
+                routes = decoded
+            }
+        } catch {
+            StorageLog.logger.error("Failed to load saved routes: \(error.localizedDescription, privacy: .public)")
         }
-        routes = decoded
     }
 
     func save() {
-        let url = storageURL
-        guard let data = try? JSONEncoder().encode(routes) else { return }
-        try? data.write(to: url, options: .atomic)
+        do {
+            try store.save(routes)
+        } catch {
+            StorageLog.logger.error("Failed to save saved routes: \(error.localizedDescription, privacy: .public)")
+        }
     }
 
     func add(_ route: SavedRoute) {
