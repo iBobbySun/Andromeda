@@ -3,7 +3,7 @@
 //  AndromedaCore
 //
 //  Polyline geometry shared with the Objective-C daemon route player
-//  (SCHHaversineMeters / coordinateAtDistance: in RootHelper/main.m).
+//  (RHHaversineMeters / RHRouteCoordinateAtDistance in RootHelper/RHRouteMath.m).
 //
 
 import CoreLocation

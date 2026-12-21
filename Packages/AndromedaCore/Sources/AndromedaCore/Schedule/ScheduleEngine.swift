@@ -4,7 +4,7 @@
 //
 //  Pure scheduling math shared by the app and covered by the shared
 //  TestVectors/schedule_candidates.json vectors (mirrored by the Objective-C
-//  daemon implementation SCHCandidateDate in RootHelper).
+//  daemon implementation RHMostRecentCandidate in RootHelper/RHSchedulerMath.m).
 //
 
 import Foundation
