@@ -2,6 +2,27 @@
 
 All notable changes to this fork of **Andromeda** are documented in this file.
 
+## [v2.7.0] - 2026-12-21
+
+### 🏗️ Architecture & Refactoring
+
+- **本地静态库 `AndromedaCore` 与 147 项自动化测试**
+  - 将坐标转换、GPX 解析、调度与冲突引擎、轨迹插值/简化、批量导入解析、收藏模型、Cleaner 路径规划与 Plist 编解码抽离至零 UI 依赖的静态 Swift Package `Packages/AndromedaCore`（88 项 Swift 单元测试）。
+  - 新增跨语言共享测试向量 `TestVectors/` 与 Objective-C 主机测试 `RootHelperTests/`（59 项），覆盖空/单点路线、速度下限、闰年 2 月 29 日与 7 天回溯边界，确保 App 与守护进程数学逻辑严格一致。
+- **服务层解耦与大型视图拆分**
+  - 拆分 `SettingsStore`（`@MainActor`）与 `SettingsSnapshot`（线程安全）、`AppGroupPaths` / `FavoriteStore` / `JSONFileStore`、`SimulationState` / `LocationSimulator` / `RoutePlaybackService`、`DaemonClient` / `DaemonProtocol`（保持协议 v4 及全部磁盘格式 100% 兼容）与 `PlistService`。
+  - 拆分 `ScheduledLocationsView`、`FavoritesView`、`RouteSimView`、`LocSimView` 并统一 `AppNavigationContainer`。
+  - 将 `RootHelper/main.m` 按职责拆分为 `RHSystem`、`RHFileCommands`、`RHDaemonInstaller`、`RHRoutePlayer`、`RHScheduler`、`RHRouteMath`、`RHSchedulerMath`。
+- **工程与构建加固**
+  - Share Extension（`Bookmark Location in Geranium`）最低系统版本对齐至 iOS 15.0，拆分独立 SPM 产品依赖引用。
+  - 移除 `ipabuild.sh` 过期子模块命令并增加递归 `.framework` / `.dylib` `ldid` 签名检查；清理全部 Swift 源码编译警告。
+
+### 🐛 Fixed & Hardened
+
+- **修复 `GeraniumRootHelper` `daemonperm` 权限位错误**：修正 `NSFilePosixPermissions` 将十进制 `644`（实际为八进制 `01204`）误用于 `disabled.plist` 的历史缺陷，改为八进制 `0644`；`RHFileCommands` 改为返回真实文件操作退出码，并修复非 UTF-8 参数传入 `strcmp` 的潜在空指针问题。
+- **工具层与 Cleaner 安全加固**：`PlistService` 重置禁用列表前先暂存备份避免误删已有备份，编辑页新增「取消」并在加载失败时禁止保存且保留非 Bool 键；修复 ByeTime/DaemonMan 错误弹窗缺少关闭按钮导致界面卡死的问题；ByeTime 恢复偏好设置改用提权操作且失败时不阻断重新启用守护进程；Cleaner 新增高危系统路径校验并将进度回调切回主线程，按勾选分类惰性扫描应用容器。
+- **收藏与路线交互修复**：修复 `FavoriteStore` 存在异常条目时的索引错位与编辑弹窗关闭闪白；修复搜索选点后切手动输入导致 GCJ-02 二次偏移、选择已保存路线后起终点未回填坐标、GPX 导入终点未按源坐标系转 WGS-84、搜索框粘贴经纬度缺少预览、以及 iOS 15 下 `NavigationView` 缺少 `.stack` 样式等问题。
+
 ## [v2.6.11] - 2026-12-21
 
 ### ✨ Added & Enhanced
