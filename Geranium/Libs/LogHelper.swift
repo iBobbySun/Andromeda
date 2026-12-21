@@ -10,10 +10,11 @@ import SwiftUI
 import UIKit
 
 func sendLog(_ logMessage: String, isAnalystic: Bool = false) {
-    @StateObject var appSettings = AppSettings()
-    @AppStorage("isLoggingAllowed") var loggingAllowed: Bool = true
+    let loggingAllowed = UserDefaults.standard.object(forKey: "isLoggingAllowed") as? Bool ?? true
     if loggingAllowed {
-        let usrUUID = appSettings.usrUUID
+        let usrUUID = UserDefaults.standard.string(forKey: "usrUUID")
+            ?? UIDevice.current.identifierForVendor?.uuidString
+            ?? "unknown"
         // I am too lazy to host this on my personal server, considering there might be a large amount of requests
         // Server source code : https://github.com/c22dev/GeraniumServer/tree/python-rewrite
         // If you find a way to do something you're not supposed too on this server, pls contact me @c22dev on Discord

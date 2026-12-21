@@ -50,7 +50,6 @@ if [ -e "$TARGET_APP/embedded.mobileprovision" ]; then
     rm -rf "$TARGET_APP/embedded.mobileprovision"
 fi
 
-git submodule update --init --recursive
 cd $WORKING_LOCATION/RootHelper
 make clean
 make
@@ -78,6 +77,21 @@ echo "Adding entitlements"
 ldid -S"$WORKING_LOCATION/entitlements.plist" "$TARGET_APP/$APPLICATION_NAME"
 # Inject into the Maps thingy
 ldid -S"$WORKING_LOCATION/Bookmark Location in Geranium/entitlements.plist" "$TARGET_APP/PlugIns/Bookmark Location in Geranium.appex/Bookmark Location in Geranium"
+# Sign embedded frameworks (e.g. Swift packages) so dyld does not reject unsigned binaries
+if [ -d "$TARGET_APP/Frameworks" ]; then
+    echo "Signing embedded frameworks"
+    for framework in "$TARGET_APP/Frameworks/"*.framework; do
+        [ -d "$framework" ] || continue
+        framework_binary="$framework/$(basename "$framework" .framework)"
+        if [ -f "$framework_binary" ]; then
+            ldid -S "$framework_binary"
+        fi
+    done
+    for dylib in "$TARGET_APP/Frameworks/"*.dylib; do
+        [ -f "$dylib" ] || continue
+        ldid -S "$dylib"
+    done
+fi
 # idk if this is usefull but uhm
 # ldid -S"$WORKING_LOCATION/Bookmark Location in Geranium/entitlements.plist" "$TARGET_APP/PlugIns/Bookmark Location in Geranium.appex/Bookmark Location in Geranium.debug.dylib"
 # ldid -S"$WORKING_LOCATION/entitlements.plist" "$TARGET_APP/RootHelper"

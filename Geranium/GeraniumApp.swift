@@ -50,12 +50,3 @@ class AppSettings: ObservableObject {
     @AppStorage("tmpClean") var tmpClean: Bool = true
     @AppStorage("getSizes") var getSizes: Bool = false
 }
-
-var langaugee: String = {
-    if AppSettings().languageCode.isEmpty {
-        return "\(Locale.current.languageCode ?? "en-US")"
-    }
-    else {
-        return "\(Locale.current.languageCode ?? "en")-\(AppSettings().languageCode)"
-    }
-}()
