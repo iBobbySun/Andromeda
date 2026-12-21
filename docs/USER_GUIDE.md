@@ -1,6 +1,6 @@
 # Andromeda 使用手册
 
-> 适用版本：**v2.7.0**  
+> 适用版本：**v2.7.1**
 > 运行环境：**iOS 15.0 – 17.0**，已通过 [TrollStore](https://github.com/opa334/TrollStore) 安装  
 > 定时定位需要设备处于**越狱状态**；已在 iOS 15.4 Dopamine (RootHide) + TrollStore 验证
 
@@ -60,7 +60,7 @@ Andromeda 是一款面向 TrollStore 设备的 iOS 工具箱，主要能力包�
 
 ### 2.1 安装
 
-1. 从 [Releases](https://github.com/iBobbySun/Andromeda/releases) 下载最新的 `Andromeda_v2.7.0.tipa`。
+1. 从 [Releases](https://github.com/iBobbySun/Andromeda/releases) 下载最新的 `Andromeda_v2.7.1.tipa`。
 2. 在 iPhone 上打开 **TrollStore**。
 3. 点击右上角 **+**，选择下载好的 `.tipa` 文件。
 4. 点击 **Install**，等待安装完成。
@@ -650,4 +650,4 @@ iOS 会在后台挂起 App。路线回放建议保持 App 前台或刚锁屏；�
 
 ---
 
-*本手册适用于 Andromeda v2.7.0。若界面或行为与后续版本不同，请以实际版本为准。*
+*本手册适用于 Andromeda v2.7.1。若界面或行为与后续版本不同，请以实际版本为准。*

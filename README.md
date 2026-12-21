@@ -10,7 +10,7 @@
 [![iOS](https://img.shields.io/badge/iOS-15.0%2B-indigo.svg?style=for-the-badge&logo=apple)](https://github.com/iBobbySun/Andromeda)
 [![TrollStore](https://img.shields.io/badge/Requires-TrollStore-purple.svg?style=for-the-badge)](https://github.com/opa334/TrollStore)
 [![License](https://img.shields.io/badge/License-GPL--3.0-blue.svg?style=for-the-badge)](LICENSE.md)
-[![Version](https://img.shields.io/badge/Version-2.7.0-green.svg?style=for-the-badge)](https://github.com/iBobbySun/Andromeda/releases)
+[![Version](https://img.shields.io/badge/Version-2.7.1-green.svg?style=for-the-badge)](https://github.com/iBobbySun/Andromeda/releases)
 
 **Andromeda** 是一款面向巨魔（TrollStore）设备的现代 iOS 实用工具，集成了高精度定位模拟、路线导航回放、系统垃圾清理与后台守护进程管理等功能。
 
@@ -18,16 +18,22 @@
 
 ---
 
-## 🆕 v2.7.0 更新内容
+## 🆕 v2.7.1 更新内容
 
 完整更新日志请查看 [CHANGELOG.md](CHANGELOG.md)。
 
-- **🧱 静态核心库 `AndromedaCore` 与 147 项自动化测试**：将坐标转换、GPX 解析、调度与冲突引擎、轨迹插值/简化、批量导入解析、收藏模型、Cleaner 路径规划与 Plist 编解码抽离至零 UI 依赖的静态 Swift Package（88 项 Swift 单测），配套 `TestVectors/` 与 `RootHelperTests/`（59 项 ObjC 主机测试），确保 App 与守护进程数学一致。
-- **🧩 App / UI / RootHelper 全面模块化与零警告构建**：拆分设置、存储、定位播放、Daemon v4 客户端与 Plist 服务层；拆分 `ScheduledLocationsView`、`FavoritesView`、`RouteSimView`、`LocSimView` 并统一 `AppNavigationContainer`；按职责拆分 `RootHelper/main.m`，对齐 Share Extension 至 iOS 15.0，清零全部 Swift 编译警告并保持协议 v4 与磁盘格式 100% 兼容。
-- **🛡️ 权限与安全加固及交互修复**：修复 `GeraniumRootHelper` `daemonperm` 十进制 `644` 权限位缺陷（改为八进制 `0644`）及文件退出码/空指针问题；加固 `PlistService` 备份暂存、ByeTime/DaemonMan 错误弹窗与 Cleaner 高危路径校验（按需扫描容器）；修复收藏索引错位、GCJ-02 二次偏移、已保存路线起终点回填、GPX 终点 CRS 转换与 iOS 15 导航栈布局等问题。
+- **📍 定时任务与路线修复**：修复定时任务手动坐标重复纠偏、逗号小数输入与搜索竞态；修复修改起终点或出行方式后仍可启动旧路线的问题，并用显式版本跟踪替换异步选中抑制逻辑。
+- **🎮 模拟冲突与状态同步**：地图点选、摇杆、收藏夹、书签或 App 配置启动模拟前自动停止冲突的路线回放与 daemon 定位；修复过期一次性任务可重新启用、补执行停止状态与 App Profiles Stop All。
+- **🛠️ 工具与清理加固**：ByeTime 恢复失败明确提示；DaemonMan 缓存标签并修复 Cancel/Reset；Cleaner 增强敏感路径与符号链接校验；RootHelper 卸载覆盖 RootHide `.jbroot-*` 路径；分享扩展保存流程更可靠。
+- **🌐 其他**：按 helper 指纹重装更新的守护进程、收藏异常条目容错、修复语言选择初始化、补充本地化文案与存储估算标识。
 
 <details>
-<summary>查看 v2.6.11 / v2.6.10 / v2.6.9 / v2.6.8 / v2.6.7 / v2.6.6 / v2.6.5 / v2.6.4 / v2.6.3 / v2.6.2 / v2.6.0 主要特性（定时轨迹地图 / 实时调速 / 批量导入 / 定时定位 / 路线控制 / 排序 / 起终点标记 / 快捷启停 / 坐标系纠偏）</summary>
+<summary>查看 v2.7.0 / v2.6.11 / v2.6.10 / v2.6.9 / v2.6.8 / v2.6.7 / v2.6.6 / v2.6.5 / v2.6.4 / v2.6.3 / v2.6.2 / v2.6.0 主要特性（架构重构 / 静态核心库 / 147 项测试 / 定时轨迹地图 / 实时调速 / 批量导入 / 定时定位 / 路线控制 / 排序 / 起终点标记 / 快捷启停 / 坐标系纠偏）</summary>
+
+- **v2.7.0**：
+  - **🧱 静态核心库 `AndromedaCore` 与 147 项自动化测试**：将坐标转换、GPX 解析、调度与冲突引擎、轨迹插值/简化、批量导入解析、收藏模型、Cleaner 路径规划与 Plist 编解码抽离至零 UI 依赖的静态 Swift Package（88 项 Swift 单测），配套 `TestVectors/` 与 `RootHelperTests/`（59 项 ObjC 主机测试）。
+  - **🧩 App / UI / RootHelper 全面模块化与零警告构建**：拆分设置、存储、定位播放、Daemon v4 客户端与 Plist 服务层；拆分 `ScheduledLocationsView`、`FavoritesView`、`RouteSimView`、`LocSimView` 并统一 `AppNavigationContainer`；按职责拆分 `RootHelper/main.m`，对齐 Share Extension 至 iOS 15.0，保持协议 v4 与磁盘格式 100% 兼容。
+  - **🛡️ 权限与安全加固及交互修复**：修复 `GeraniumRootHelper` `daemonperm` 权限位错误及文件退出码/空指针问题；加固 `PlistService` 备份暂存、ByeTime/DaemonMan 错误弹窗与 Cleaner 高危路径校验；修复收藏索引错位、GCJ-02 二次偏移、已保存路线起终点回填与 iOS 15 导航栈布局等问题。
 
 - **v2.6.11**：
   - **🗺️ 定时轨迹实时地图显示（协议 v4）**：定时轨迹进行中时，主地图实时绘制路线、起终点标记与 1 Hz 平滑移动蓝点；守护进程升级至协议 v4，完整支持定时轨迹 **暂停 / 继续**（无跳点续播）。
@@ -159,7 +165,7 @@
 
 ### 安装步骤
 
-1. 前往 [**Releases**](https://github.com/iBobbySun/Andromeda/releases) 页面下载最新的 `Andromeda_v2.7.0.tipa`。
+1. 前往 [**Releases**](https://github.com/iBobbySun/Andromeda/releases) 页面下载最新的 `Andromeda_v2.7.1.tipa`。
 2. 在 iPhone 上打开 **TrollStore**。
 3. 点击右上角 **+** 号并选择下载好的 `.tipa` 文件。
 4. 点击 **Install** 完成安装。

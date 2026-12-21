@@ -2,6 +2,18 @@
 
 All notable changes to this fork of **Andromeda** are documented in this file.
 
+## [v2.7.1] - 2026-12-21
+
+### 🐛 Fixed & Hardened
+
+- **定时任务编辑**：修复手动坐标应用后再次点击 Apply 触发 GCJ-02/BD-09 二次偏移；手动坐标支持逗号小数；搜索增加取消与请求代际保护，忽略过期网络回调。
+- **路线模拟**：修正 `RouteSimSheet` 路线就绪判断并使用选择版本号跟踪程序化回填；修改起终点或出行方式后不再显示或启动旧路线；在本地路线模拟中查看定时路线前先停止当前回放。
+- **模拟冲突与状态同步**：地图点选、摇杆、收藏夹、书签、App 配置启动模拟前停止冲突的路线回放与 daemon 持有的模拟状态；App Profiles 的 Stop All 同步停止路线、计时器与 daemon；修复补执行停止分支未同步本地停止时间的问题。
+- **ByeTime 与 DaemonMan**：修复 Screen Time 偏好设置重新生成时的检查条件；偏好设置恢复失败时仍会重新启用 daemon 并明确提示用户。DaemonMan 缓存 LaunchDaemon 标签，修复取消管理页误报 Saved 与 Reset 后仍可保存的问题。
+- **RootHelper**：卸载与自清理覆盖 RootHide `.jbroot-*` 前缀并返回真实卸载结果；重新构建仓库内 `GeraniumRootHelper`。
+- **分享扩展与 Cleaner**：分享扩展改为异步加载完成后统一结束请求，兼容 NSURL 并容忍异常书签条目；Cleaner 移除元数据强制转换，增强大小写无关、符号链接解析及敏感目录/容器根保护，缺失路径大小返回 0。
+- **其他**：按 helper 指纹检测并重装更新后的守护进程、禁止重新启用过期 one-off 任务、收藏记录容忍非字典条目、修复语言选择初始化、补充本地化文案与存储估算标识，并移除冗余的 `UIDeviceFamily` 配置。
+
 ## [v2.7.0] - 2026-12-21
 
 ### 🏗️ Architecture & Refactoring
