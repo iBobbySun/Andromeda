@@ -1,0 +1,158 @@
+{
+  "description": "Shared mostRecentCandidate vectors for AndromedaCore.ScheduleEngine (Swift) and RootHelper SCHCandidateDate (Objective-C). Weekdays use NSCalendar numbering: 1 = Sunday ... 7 = Saturday.",
+  "timezone": "Asia/Shanghai",
+  "calendar": "gregorian",
+  "cases": [
+    {
+      "name": "daily_before_time_returns_previous_day",
+      "repeat": "daily",
+      "hour": 8,
+      "minute": 0,
+      "weekdays": [],
+      "now": "2026-03-10T07:30:00+08:00",
+      "expected": "2026-03-09T08:00:00+08:00"
+    },
+    {
+      "name": "daily_after_time_returns_same_day",
+      "repeat": "daily",
+      "hour": 8,
+      "minute": 0,
+      "weekdays": [],
+      "now": "2026-03-10T09:15:00+08:00",
+      "expected": "2026-03-10T08:00:00+08:00"
+    },
+    {
+      "name": "daily_exact_time_counts_as_due",
+      "repeat": "daily",
+      "hour": 8,
+      "minute": 0,
+      "weekdays": [],
+      "now": "2026-03-10T08:00:00+08:00",
+      "expected": "2026-03-10T08:00:00+08:00"
+    },
+    {
+      "name": "daily_month_boundary",
+      "repeat": "daily",
+      "hour": 7,
+      "minute": 30,
+      "weekdays": [],
+      "now": "2026-04-01T06:00:00+08:00",
+      "expected": "2026-03-31T07:30:00+08:00"
+    },
+    {
+      "name": "daily_year_boundary",
+      "repeat": "daily",
+      "hour": 23,
+      "minute": 30,
+      "weekdays": [],
+      "now": "2027-01-01T00:10:00+08:00",
+      "expected": "2026-12-31T23:30:00+08:00"
+    },
+    {
+      "name": "weekly_today_after_time_returns_today",
+      "repeat": "weekly",
+      "hour": 8,
+      "minute": 0,
+      "weekdays": [
+        2,
+        3,
+        5
+      ],
+      "now": "2026-03-10T09:00:00+08:00",
+      "expected": "2026-03-10T08:00:00+08:00"
+    },
+    {
+      "name": "weekly_today_before_time_returns_previous_allowed_day",
+      "repeat": "weekly",
+      "hour": 8,
+      "minute": 0,
+      "weekdays": [
+        2,
+        3,
+        5
+      ],
+      "now": "2026-03-10T07:00:00+08:00",
+      "expected": "2026-03-09T08:00:00+08:00"
+    },
+    {
+      "name": "weekly_today_not_allowed_returns_previous_allowed_day",
+      "repeat": "weekly",
+      "hour": 8,
+      "minute": 0,
+      "weekdays": [
+        2
+      ],
+      "now": "2026-03-11T10:00:00+08:00",
+      "expected": "2026-03-09T08:00:00+08:00"
+    },
+    {
+      "name": "weekly_wraps_to_previous_week",
+      "repeat": "weekly",
+      "hour": 9,
+      "minute": 0,
+      "weekdays": [
+        1
+      ],
+      "now": "2026-03-09T10:00:00+08:00",
+      "expected": "2026-03-08T09:00:00+08:00"
+    },
+    {
+      "name": "weekly_multiple_days_today_not_matching",
+      "repeat": "weekly",
+      "hour": 6,
+      "minute": 45,
+      "weekdays": [
+        1,
+        4,
+        6
+      ],
+      "now": "2026-03-12T07:00:00+08:00",
+      "expected": "2026-03-11T06:45:00+08:00"
+    },
+    {
+      "name": "weekly_empty_weekdays_returns_null",
+      "repeat": "weekly",
+      "hour": 8,
+      "minute": 0,
+      "weekdays": [],
+      "now": "2026-03-10T09:00:00+08:00",
+      "expected": null
+    },
+    {
+      "name": "once_in_past_returns_date",
+      "repeat": "once",
+      "hour": 8,
+      "minute": 30,
+      "weekdays": [],
+      "now": "2026-03-10T09:00:00+08:00",
+      "expected": "2026-03-09T08:30:00+08:00",
+      "year": 2026,
+      "month": 3,
+      "day": 9
+    },
+    {
+      "name": "once_exact_now_returns_date",
+      "repeat": "once",
+      "hour": 8,
+      "minute": 30,
+      "weekdays": [],
+      "now": "2026-03-09T08:30:00+08:00",
+      "expected": "2026-03-09T08:30:00+08:00",
+      "year": 2026,
+      "month": 3,
+      "day": 9
+    },
+    {
+      "name": "once_future_returns_null",
+      "repeat": "once",
+      "hour": 8,
+      "minute": 30,
+      "weekdays": [],
+      "now": "2026-03-10T09:00:00+08:00",
+      "expected": null,
+      "year": 2026,
+      "month": 3,
+      "day": 11
+    }
+  ]
+}
