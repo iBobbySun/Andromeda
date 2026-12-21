@@ -40,19 +40,8 @@ struct CleanerView: View {
     @State var successDetected: Bool = false
     
     var body: some View {
-        if UIDevice.current.userInterfaceIdiom == .pad {
-            if #available(iOS 16.0, *) {
-                NavigationStack {
-                    cleanerViewMain()
-                }
-            }
-            else {
-                cleanerViewMain()
-            }
-        } else {
-            NavigationView {
-                cleanerViewMain()
-            }
+        AppNavigationContainer {
+            cleanerViewMain()
         }
     }
     
