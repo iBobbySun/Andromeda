@@ -63,6 +63,8 @@
 		BB110009000000090000AA09 /* CoordTransform.swift in Sources */ = {isa = PBXBuildFile; fileRef = F82C58032E37786D00F76DFA /* CoordTransform.swift */; };
 		BB11000A0000000A0000AA0A /* ScheduledLocation.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB11000A0000000A0000BB0A /* ScheduledLocation.swift */; };
 		BB11000B0000000B0000AA0B /* ScheduledLocationsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB11000B0000000B0000BB0B /* ScheduledLocationsView.swift */; };
+		BB11000C0000000C0000AA0C /* ScheduledBatchImport.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB11000C0000000C0000BB0C /* ScheduledBatchImport.swift */; };
+		BB11000D0000000D0000AA0D /* ScheduledBatchImportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB11000D0000000D0000BB0D /* ScheduledBatchImportView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -188,6 +190,8 @@
 		BB110008000000080000BB08 /* SavedRoute.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SavedRoute.swift; sourceTree = "<group>"; };
 		BB11000A0000000A0000BB0A /* ScheduledLocation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScheduledLocation.swift; sourceTree = "<group>"; };
 		BB11000B0000000B0000BB0B /* ScheduledLocationsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScheduledLocationsView.swift; sourceTree = "<group>"; };
+		BB11000C0000000C0000BB0C /* ScheduledBatchImport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScheduledBatchImport.swift; sourceTree = "<group>"; };
+		BB11000D0000000D0000BB0D /* ScheduledBatchImportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScheduledBatchImportView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -280,6 +284,8 @@
 				BB110008000000080000BB08 /* SavedRoute.swift */,
 				BB11000A0000000A0000BB0A /* ScheduledLocation.swift */,
 				BB11000B0000000B0000BB0B /* ScheduledLocationsView.swift */,
+				BB11000C0000000C0000BB0C /* ScheduledBatchImport.swift */,
+				BB11000D0000000D0000BB0D /* ScheduledBatchImportView.swift */,
 			);
 			path = LocSim;
 			sourceTree = "<group>";
@@ -651,6 +657,8 @@
 				BB110008000000080000AA08 /* SavedRoute.swift in Sources */,
 				BB11000A0000000A0000AA0A /* ScheduledLocation.swift in Sources */,
 				BB11000B0000000B0000AA0B /* ScheduledLocationsView.swift in Sources */,
+				BB11000C0000000C0000AA0C /* ScheduledBatchImport.swift in Sources */,
+				BB11000D0000000D0000AA0D /* ScheduledBatchImportView.swift in Sources */,
 
 			);
 			runOnlyForDeploymentPostprocessing = 0;

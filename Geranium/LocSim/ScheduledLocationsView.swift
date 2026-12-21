@@ -19,8 +19,21 @@ struct ScheduledLocationsView: View {
 
     @ObservedObject private var manager = ScheduledLocationManager.shared
 
-    @State private var showAddSheet = false
-    @State private var editingTask: ScheduledLocation?
+    private enum ActiveSheet: Identifiable {
+        case add
+        case edit(ScheduledLocation)
+        case batchImport
+
+        var id: String {
+            switch self {
+            case .add: return "add"
+            case .edit(let task): return "edit-\(task.id.uuidString)"
+            case .batchImport: return "batchImport"
+            }
+        }
+    }
+
+    @State private var activeSheet: ActiveSheet?
 
     // Conflict prompt when toggling a paused task back on.
     @State private var pendingToggleTask: ScheduledLocation?
@@ -108,9 +121,16 @@ struct ScheduledLocationsView: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Done") { isPresented = false }
                 }
-                ToolbarItem(placement: .primaryAction) {
+                ToolbarItemGroup(placement: .primaryAction) {
                     Button {
-                        showAddSheet = true
+                        activeSheet = .batchImport
+                    } label: {
+                        Image(systemName: "square.and.arrow.down")
+                    }
+                    .accessibilityLabel("Batch Import")
+
+                    Button {
+                        activeSheet = .add
                     } label: {
                         Image(systemName: "plus")
                     }
@@ -154,31 +174,40 @@ struct ScheduledLocationsView: View {
                 Text(conflictDialogMessage(for: pendingToggleConflicts))
             }
         }
-        .sheet(isPresented: $showAddSheet) {
-            ScheduledLocationEditor(
-                task: nil,
-                existingTasks: manager.tasks,
-                currentLat: currentLat,
-                currentLong: currentLong,
-                hasActiveLocation: hasActiveLocation,
-                currentAltitude: currentAltitude,
-                onSave: { updated, routeCoords, disablingIDs in
-                    manager.upsert(updated, routeCoordinates: routeCoords, disablingIDs: disablingIDs)
-                }
-            )
-        }
-        .sheet(item: $editingTask) { task in
-            ScheduledLocationEditor(
-                task: task,
-                existingTasks: manager.tasks,
-                currentLat: currentLat,
-                currentLong: currentLong,
-                hasActiveLocation: hasActiveLocation,
-                currentAltitude: currentAltitude,
-                onSave: { updated, routeCoords, disablingIDs in
-                    manager.upsert(updated, routeCoordinates: routeCoords, disablingIDs: disablingIDs)
-                }
-            )
+        .sheet(item: $activeSheet) { sheet in
+            switch sheet {
+            case .add:
+                ScheduledLocationEditor(
+                    task: nil,
+                    existingTasks: manager.tasks,
+                    currentLat: currentLat,
+                    currentLong: currentLong,
+                    hasActiveLocation: hasActiveLocation,
+                    currentAltitude: currentAltitude,
+                    onSave: { updated, routeCoords, disablingIDs in
+                        manager.upsert(updated, routeCoordinates: routeCoords, disablingIDs: disablingIDs)
+                    }
+                )
+            case .edit(let task):
+                ScheduledLocationEditor(
+                    task: task,
+                    existingTasks: manager.tasks,
+                    currentLat: currentLat,
+                    currentLong: currentLong,
+                    hasActiveLocation: hasActiveLocation,
+                    currentAltitude: currentAltitude,
+                    onSave: { updated, routeCoords, disablingIDs in
+                        manager.upsert(updated, routeCoordinates: routeCoords, disablingIDs: disablingIDs)
+                    }
+                )
+            case .batchImport:
+                ScheduledBatchImportView(
+                    existingTasks: manager.tasks,
+                    onImport: { items, replaceExisting in
+                        manager.batchImport(items, replaceExisting: replaceExisting)
+                    }
+                )
+            }
         }
     }
 
@@ -419,7 +448,7 @@ struct ScheduledLocationsView: View {
                 }
             }
             .contentShape(Rectangle())
-            .onTapGesture { editingTask = task }
+            .onTapGesture { activeSheet = .edit(task) }
 
             Spacer()
 
@@ -440,7 +469,7 @@ struct ScheduledLocationsView: View {
                 Label("Delete", systemImage: "trash")
             }
             Button {
-                editingTask = task
+                activeSheet = .edit(task)
             } label: {
                 Label("Edit", systemImage: "pencil")
             }
@@ -448,7 +477,7 @@ struct ScheduledLocationsView: View {
         }
         .contextMenu {
             Button {
-                editingTask = task
+                activeSheet = .edit(task)
             } label: {
                 Label("Edit", systemImage: "pencil")
             }

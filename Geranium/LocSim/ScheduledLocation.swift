@@ -1021,6 +1021,43 @@ final class ScheduledLocationManager: ObservableObject {
         syncDaemon()
     }
 
+    func batchImport(
+        _ items: [(task: ScheduledLocation, routeCoordinates: [CLLocationCoordinate2D]?)],
+        replaceExisting: Bool
+    ) {
+        let now = Date()
+        if replaceExisting {
+            for existing in tasks {
+                removeRouteCoordinates(for: existing.id)
+            }
+            tasks.removeAll()
+        }
+
+        // Write route geometries before updating schedules.json so the daemon
+        // never observes a simulateRoute task referencing a missing file.
+        var preparedTasks: [ScheduledLocation] = []
+        preparedTasks.reserveCapacity(items.count)
+        for item in items {
+            var stored = item.task
+            stored.createdAt = now
+            stored.updatedAt = now
+            if stored.action == .simulateRoute,
+               let coords = item.routeCoordinates,
+               coords.count >= 2 {
+                saveRouteCoordinates(coords, for: stored.id)
+            }
+            preparedTasks.append(stored)
+        }
+
+        if replaceExisting {
+            tasks = preparedTasks
+        } else {
+            tasks.insert(contentsOf: preparedTasks, at: 0)
+        }
+        save()
+        syncDaemon()
+    }
+
     // MARK: Active daemon route control
 
     func stopActiveDaemonRoute(stopSimulation: Bool) {

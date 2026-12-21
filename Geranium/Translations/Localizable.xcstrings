@@ -1948,6 +1948,12 @@
             "state": "translated",
             "value": "klar"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清空"
+          }
         }
       }
     },
@@ -11985,6 +11991,666 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@（%@）"
+          }
+        }
+      }
+    },
+    "# Exported scheduled tasks (disabled tasks are commented out).": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "# 已导出的定时任务（已暂停的任务会自动注释）。"
+          }
+        }
+      }
+    },
+    "# Note: Add at least 2 Favorites first, or replace placeholder names below.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "# 提示：请先在收藏夹中添加至少 2 个地点，或替换下方示例名称。"
+          }
+        }
+      }
+    },
+    "# One task per line, separated by |. Lines starting with # are comments.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "# 每行一条任务，字段用 | 分隔，# 开头为注释，空行自动忽略。"
+          }
+        }
+      }
+    },
+    "# Place: Favorite name, or lat,lon (optional prefix: wgs84: / gcj02: / bd09:)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "# 地点：填写收藏夹名称，或经纬度（支持 wgs84: / gcj02: / bd09: 前缀）"
+          }
+        }
+      }
+    },
+    "# Repeat: Daily / Weekdays / Weekends / Mon,Wed,Fri / YYYY-MM-DD": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "# 重复：每天 / 工作日 / 周末 / 周一,周三,周五 / 2026-12-25（单次）"
+          }
+        }
+      }
+    },
+    "# Types: Location / Route / Stop (supports Chinese & English keywords)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "# 类型：定位 / 轨迹 / 停止（支持中英文关键字）"
+          }
+        }
+      }
+    },
+    "# [Disabled] %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "# [已暂停] %@"
+          }
+        }
+      }
+    },
+    "# [Location] Location | Time | Repeat | Place | Name(optional)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "# [定位] 定位 | 时间 | 重复 | 地点 | 任务名(可选)"
+          }
+        }
+      }
+    },
+    "# [Route] Route | Time | Repeat | Start -> End | Mode | Speed | StopOnArrival | Name": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "# [轨迹] 轨迹 | 时间 | 重复 | 起点 -> 终点 | 出行方式 | 倍率 | 到达停止 | 任务名"
+          }
+        }
+      }
+    },
+    "# [Stop] Stop | Time | Repeat | Name(optional)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "# [停止] 停止 | 时间 | 重复 | 任务名(可选)"
+          }
+        }
+      }
+    },
+    "Append": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "追加"
+          }
+        }
+      }
+    },
+    "Available Favorites": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可用收藏夹地点"
+          }
+        }
+      }
+    },
+    "Batch Import": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "批量导入"
+          }
+        }
+      }
+    },
+    "Calculating route %lld/%lld…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在规划轨迹 %lld/%lld…"
+          }
+        }
+      }
+    },
+    "Checking…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "检查中…"
+          }
+        }
+      }
+    },
+    "Conflicts with existing task: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "与现有任务冲突：%@"
+          }
+        }
+      }
+    },
+    "Conflicts with line %lld: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "与第 %lld 行冲突：%@"
+          }
+        }
+      }
+    },
+    "Coordinates without a prefix use the default coordinate system above. You can override per entry with wgs84:, gcj02:, or bd09:.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未带前缀的经纬度将按上方默认坐标系解析；也可在单条坐标前使用 wgs84:、gcj02: 或 bd09: 显式指定。"
+          }
+        }
+      }
+    },
+    "Copied": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已复制"
+          }
+        }
+      }
+    },
+    "Copy": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制"
+          }
+        }
+      }
+    },
+    "Default CRS": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "默认坐标系"
+          }
+        }
+      }
+    },
+    "Export Current": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导出当前任务"
+          }
+        }
+      }
+    },
+    "Fix all errors before importing": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先修复全部错误后再导入"
+          }
+        }
+      }
+    },
+    "Import": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导入"
+          }
+        }
+      }
+    },
+    "Import (%lld)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导入（%lld）"
+          }
+        }
+      }
+    },
+    "Import Mode": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导入模式"
+          }
+        }
+      }
+    },
+    "Import Options": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导入选项"
+          }
+        }
+      }
+    },
+    "Invalid calendar date \"%@\".": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无效日期“%@”。"
+          }
+        }
+      }
+    },
+    "Invalid date \"%@\".": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无效日期“%@”。"
+          }
+        }
+      }
+    },
+    "Invalid date \"%@\". Use YYYY-MM-DD format.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无效日期“%@”，请使用 YYYY-MM-DD 格式。"
+          }
+        }
+      }
+    },
+    "Invalid repeat rule \"%@\".": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无效重复规则“%@”。"
+          }
+        }
+      }
+    },
+    "Invalid repeat rule or weekday \"%@\".": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无效重复规则或星期“%@”。"
+          }
+        }
+      }
+    },
+    "Invalid route endpoints. Use \"Start -> End\" format.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "起终点格式无效，请使用“起点 -> 终点”格式。"
+          }
+        }
+      }
+    },
+    "Invalid speed multiplier \"%@\". Expected 0.1 to 10.0.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "速度倍率“%@”无效，请输入 0.1 到 10.0。"
+          }
+        }
+      }
+    },
+    "Invalid stop-on-arrival flag \"%@\". Use Yes/No or True/False.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "到达停止参数“%@”无效，请填写 是/否 或 true/false。"
+          }
+        }
+      }
+    },
+    "Invalid time \"%@\". Use 24-hour HH:mm format.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "时间“%@”无效，请使用 24 小时制 HH:mm 格式。"
+          }
+        }
+      }
+    },
+    "Invalid travel mode \"%@\". Use Driving, Cycling, or Walking.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "出行方式“%@”无效，请填写 驾车、骑行 或 步行。"
+          }
+        }
+      }
+    },
+    "Location \"%@\" not found in Favorites and is not a valid coordinate.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未在收藏夹中找到“%@”，且不是有效经纬度。"
+          }
+        }
+      }
+    },
+    "Location cannot be empty.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "地点不能为空。"
+          }
+        }
+      }
+    },
+    "Location tasks require 4 or 5 columns: Location | Time | Repeat | Place | [Name].": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "定位任务需要 4 或 5 个字段：定位 | 时间 | 重复 | 地点 | [任务名]。"
+          }
+        }
+      }
+    },
+    "Location | 12:30 | Daily | %@ | Lunch Check-in": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "定位 | 12:30 | 每天 | %@ | 午休打卡"
+          }
+        }
+      }
+    },
+    "Missing required columns. Expected at least: Type | Time | Repeat.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "缺少必填字段，至少需要：类型 | 时间 | 重复。"
+          }
+        }
+      }
+    },
+    "Multiple favorites named \"%@\". Using the first match.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "收藏夹中存在多个同名地点“%@”，将默认使用第一条。"
+          }
+        }
+      }
+    },
+    "No saved favorites yet. You can still enter coordinates directly.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "收藏夹暂无地点，仍可直接输入经纬度。"
+          }
+        }
+      }
+    },
+    "No task lines found. Add at least one task line.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未检测到任务行，请至少添加一条任务。"
+          }
+        }
+      }
+    },
+    "One-off time \"%@ %02d:%02d\" is in the past.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "单次任务时间“%@ %02d:%02d”已过期。"
+          }
+        }
+      }
+    },
+    "Paste": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "粘贴"
+          }
+        }
+      }
+    },
+    "Ready to import %lld task(s)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "校验通过，可导入 %lld 条任务"
+          }
+        }
+      }
+    },
+    "Repeat rule cannot be empty.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重复规则不能为空。"
+          }
+        }
+      }
+    },
+    "Replace": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "替换"
+          }
+        }
+      }
+    },
+    "Replace Existing": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "替换现有列表"
+          }
+        }
+      }
+    },
+    "Replace Existing Tasks?": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "确认替换现有任务？"
+          }
+        }
+      }
+    },
+    "Replace mode will remove all %lld existing task(s).": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "替换模式将清空现有的 %lld 条定时任务。"
+          }
+        }
+      }
+    },
+    "Route tasks require 4 to 8 columns: Route | Time | Repeat | Start -> End | [Mode] | [Speed] | [StopOnArrival] | [Name].": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "轨迹任务需要 4 到 8 个字段：轨迹 | 时间 | 重复 | 起点 -> 终点 | [出行方式] | [倍率] | [到达停止] | [任务名]。"
+          }
+        }
+      }
+    },
+    "Route | 08:00 | Weekdays | %@ -> %@ | Driving | 1.0 | No | Morning Commute": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "轨迹 | 08:00 | 工作日 | %@ -> %@ | 驾车 | 1.0 | 否 | 上班通勤"
+          }
+        }
+      }
+    },
+    "Schedule Text": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "任务列表文本"
+          }
+        }
+      }
+    },
+    "Start and destination are identical or too close (< 5 m).": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "起点和终点相同或距离过近（< 5 米）。"
+          }
+        }
+      }
+    },
+    "Stop tasks require 3 or 4 columns: Stop | Time | Repeat | [Name].": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "停止任务需要 3 或 4 个字段：停止 | 时间 | 重复 | [任务名]。"
+          }
+        }
+      }
+    },
+    "Stop | 22:00 | Daily | Stop at Night": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "停止 | 22:00 | 每天 | 晚间停止模拟"
+          }
+        }
+      }
+    },
+    "Template": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "填入模板"
+          }
+        }
+      }
+    },
+    "Text modified — tap Validate again before importing.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文本已修改，请重新点击“检查”后再导入。"
+          }
+        }
+      }
+    },
+    "This will delete %lld existing task(s) and replace them with %lld imported task(s).": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这将删除现有的 %lld 条任务，并替换为本次导入的 %lld 条任务。"
+          }
+        }
+      }
+    },
+    "Unknown task type \"%@\". Use Location, Route, or Stop.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未知任务类型“%@”，请填写 定位、轨迹 或 停止。"
+          }
+        }
+      }
+    },
+    "Valid: %lld · Warnings: %lld · Errors: %lld": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通过：%lld · 警告：%lld · 错误：%lld"
+          }
+        }
+      }
+    },
+    "Validate": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "检查正确性"
+          }
+        }
+      }
+    },
+    "Validation Results": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "检查结果"
           }
         }
       }
