@@ -21,6 +21,9 @@ struct BookMarkSlider: View {
     @Environment(\.dismiss) var dismiss
     @Binding var lat: Double
     @Binding var long: Double
+    /// Optional parent hook so selecting a bookmark uses the same simulation
+    /// entry point as map taps and favorites (and stops conflicting playback).
+    var onSelect: ((Double, Double) -> Void)? = nil
     @State private var name = ""
     @State private var result: Bool = false
     @AppStorage("isMika") var isMika: Bool = false
@@ -34,13 +37,17 @@ struct BookMarkSlider: View {
                         close()
                         lat = bookmark.lat
                         long = bookmark.long
-                        SimulationService.start(location: CLLocation(coordinate: CLLocationCoordinate2D(latitude: bookmark.lat, longitude: bookmark.long), altitude: 0, horizontalAccuracy: 5, verticalAccuracy: 5, timestamp: Date()))
-                        AlertKitAPI.present(
-                            title: String(localized: "Started!"),
-                            icon: .done,
-                            style: .iOS17AppleMusic,
-                            haptic: .success
-                        )
+                        if let onSelect = onSelect {
+                            onSelect(bookmark.lat, bookmark.long)
+                        } else {
+                            SimulationService.start(location: CLLocation(coordinate: CLLocationCoordinate2D(latitude: bookmark.lat, longitude: bookmark.long), altitude: 0, horizontalAccuracy: 5, verticalAccuracy: 5, timestamp: Date()))
+                            AlertKitAPI.present(
+                                title: String(localized: "Started!"),
+                                icon: .done,
+                                style: .iOS17AppleMusic,
+                                haptic: .success
+                            )
+                        }
                     }) {
                         VStack(alignment: .leading) {
                             Text("\(bookmark.name)")

@@ -76,7 +76,12 @@ final class FavoriteStore {
     }
 
     private func rawDictionaries() -> [[String: Any]] {
-        defaults?.array(forKey: Self.bookmarksKey) as? [[String: Any]] ?? []
+        guard let array = defaults?.array(forKey: Self.bookmarksKey) else { return [] }
+        let dictionaries = array.compactMap { $0 as? [String: Any] }
+        if dictionaries.count != array.count {
+            StorageLog.logger.error("Skipped \(array.count - dictionaries.count, privacy: .public) non-dictionary bookmark entries")
+        }
+        return dictionaries
     }
 
     @discardableResult

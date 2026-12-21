@@ -94,7 +94,7 @@ enum CustomPathsStore {
 // credit to bomberfish
 func getBundleDir(bundleID: String) -> URL {
     let fm = FileManager.default
-    var returnedurl = URL(string: "none")
+    var returnedURL: URL?
     var dirlist = [""]
 
     do {
@@ -106,12 +106,15 @@ func getBundleDir(bundleID: String) -> URL {
     for dir in dirlist {
         let mmpath = "/var/mobile/Containers/Data/Application/" + dir + "/.com.apple.mobile_container_manager.metadata.plist"
         do {
-            var mmDict: [String: Any]
             if fm.fileExists(atPath: mmpath) {
-                mmDict = try PropertyListSerialization.propertyList(from: Data(contentsOf: URL(fileURLWithPath: mmpath)), options: [], format: nil) as? [String: Any] ?? [:]
-
-                if mmDict["MCMMetadataIdentifier"] as! String == bundleID {
-                    returnedurl = URL(fileURLWithPath: "/var/mobile/Containers/Data/Application/").appendingPathComponent(dir)
+                let plist = try PropertyListSerialization.propertyList(
+                    from: Data(contentsOf: URL(fileURLWithPath: mmpath)),
+                    options: [],
+                    format: nil
+                )
+                let mmDict = plist as? [String: Any] ?? [:]
+                if (mmDict["MCMMetadataIdentifier"] as? String) == bundleID {
+                    returnedURL = URL(fileURLWithPath: "/var/mobile/Containers/Data/Application/").appendingPathComponent(dir)
                 }
             } else {
                 print("WARNING: Directory \(dir) does not have a metadata plist")
@@ -121,8 +124,8 @@ func getBundleDir(bundleID: String) -> URL {
             return URL(fileURLWithPath: "Could not get data of \(mmpath): \(error.localizedDescription)")
         }
     }
-    if returnedurl != URL(string: "none") {
-        return returnedurl!
+    if let returnedURL = returnedURL {
+        return returnedURL
     } else {
         return URL(fileURLWithPath: "App \(bundleID) cannot be found, is a system app, or is not installed.")
     }

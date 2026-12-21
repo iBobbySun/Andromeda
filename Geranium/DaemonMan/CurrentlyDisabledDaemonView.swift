@@ -9,6 +9,7 @@ import SwiftUI
 
 struct CurrentlyDisabledDaemonView: View {
     @Environment(\.dismiss) var dismiss
+    var onSaved: (() -> Void)? = nil
     @State private var data: [String: Bool] = [:]
     @State private var didLoadSuccessfully = false
     var body: some View {
@@ -31,6 +32,7 @@ struct CurrentlyDisabledDaemonView: View {
                         do {
                             try PlistService.shared.resetDisabledDaemons()
                             data = [:]
+                            didLoadSuccessfully = false
                             UIApplication.shared.alert(title:"Done !", body:"Please manually reboot your device", withButton: false)
                         } catch {
                             sendLog("Failed to reset disabled daemons: \(error.localizedDescription)")
@@ -49,6 +51,7 @@ struct CurrentlyDisabledDaemonView: View {
                 trailing: Button("Save") {
                     if saveIt() {
                         close()
+                        onSaved?()
                     }
                 }
                 .disabled(!didLoadSuccessfully)

@@ -11,6 +11,18 @@
 
 static NSString *const kAndromedaAppBundleID = @"com.son3ra1n.andromeda";
 
+/// Rootful, rootless (/var/jb) and RootHide (.jbroot-*) locations where a
+/// previous install may have written the daemon plist and helper copy.
+static NSArray<NSString*>* SCHCleanupPrefixes(void)
+{
+	NSMutableArray<NSString*>* prefixes = [NSMutableArray arrayWithObjects:@"", @"/var/jb", nil];
+	NSString* prefix = SCHJailbreakPrefix();
+	if (prefix.length > 0 && ![prefixes containsObject:prefix]) {
+		[prefixes addObject:prefix];
+	}
+	return prefixes;
+}
+
 static NSArray<NSString*>* SCHLaunchctlCandidates(void)
 {
 	NSMutableArray<NSString*>* candidates = [NSMutableArray array];
@@ -170,7 +182,7 @@ BOOL SCHSelfCleanupIfAppGone(NSString* label)
 {
 	if (SCHAppStillInstalled()) return NO;
 	SCHLog(@"main app not found, scheduling daemon self-cleanup");
-	for (NSString* prefix in @[@"", @"/var/jb"]) {
+	for (NSString* prefix in SCHCleanupPrefixes()) {
 		NSString* plistPath = [NSString stringWithFormat:@"%@/Library/LaunchDaemons/%@.plist", prefix, label];
 		[[NSFileManager defaultManager] removeItemAtPath:plistPath error:nil];
 		NSString* helperPath = [NSString stringWithFormat:@"%@/Library/Andromeda/GeraniumRootHelper", prefix];
@@ -234,17 +246,25 @@ int SCHDoInstallDaemon(NSString* sourceHelperPath, NSString* plistTemplatePath, 
 int SCHDoUninstallDaemon(NSString* label)
 {
 	NSFileManager* manager = [NSFileManager defaultManager];
-	for (NSString* prefix in @[@"", @"/var/jb"]) {
+	BOOL allRemoved = YES;
+	for (NSString* prefix in SCHCleanupPrefixes()) {
 		NSString* plistPath = [NSString stringWithFormat:@"%@/Library/LaunchDaemons/%@.plist", prefix, label];
 		if ([manager fileExistsAtPath:plistPath]) {
 			SCHBootoutPlist(plistPath, label);
-			[manager removeItemAtPath:plistPath error:nil];
+			if (![manager removeItemAtPath:plistPath error:nil]) {
+				SCHLog([NSString stringWithFormat:@"uninstalldaemon: failed to remove plist %@", plistPath]);
+				allRemoved = NO;
+			}
 		}
 		NSString* helperPath = [NSString stringWithFormat:@"%@/Library/Andromeda/GeraniumRootHelper", prefix];
-		[manager removeItemAtPath:helperPath error:nil];
+		if ([manager fileExistsAtPath:helperPath] &&
+			![manager removeItemAtPath:helperPath error:nil]) {
+			SCHLog([NSString stringWithFormat:@"uninstalldaemon: failed to remove helper %@", helperPath]);
+			allRemoved = NO;
+		}
 	}
-	SCHLog(@"uninstalldaemon: done");
-	return 0;
+	SCHLog(allRemoved ? @"uninstalldaemon: done" : @"uninstalldaemon: incomplete");
+	return allRemoved ? 0 : 1;
 }
 
 #pragma mark - CLI commands

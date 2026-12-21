@@ -94,14 +94,19 @@ struct StorageAnalyzerView: View {
                         // Category List
                         if !isScanning {
                             VStack(alignment: .leading, spacing: 12) {
-                                Text("CATEGORIES")
+                                Text("ESTIMATED BREAKDOWN")
                                     .font(.system(size: 11, weight: .bold))
                                     .foregroundColor(.secondary)
                                     .padding(.leading, 4)
-                                
+
                                 ForEach(storageItems) { item in
                                     storageRow(item: item)
                                 }
+
+                                Text("Category breakdown is an estimate based on total used storage.")
+                                    .font(.caption2)
+                                    .foregroundColor(.secondary)
+                                    .padding(.top, 4)
                             }
                             .padding()
                             .background(.ultraThinMaterial)

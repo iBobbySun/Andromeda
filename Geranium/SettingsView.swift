@@ -14,15 +14,35 @@ struct SettingsView: View {
     @State var MinimCal: String = ""
     @State var LocSimTries: String = ""
     @State var chinaCorrectionMode: ChinaCorrectionMode = ChinaCorrectionMode.current
-    @State var localisation: String = {
-        if let languages = UserDefaults.standard.array(forKey: "AppleLanguages") as? [String],
-           let firstLanguage = languages.first,
+    @State var localisation: String = SettingsView.initialLanguageSelection()
+    @EnvironmentObject private var appSettings: SettingsStore
+
+    private static let supportedLanguageSelections: Set<String> = [
+        "system", "zh-Hans", "zh-Hant", "Base", "en-GB", "es", "es-419", "fr",
+        "it", "ja", "ko", "ru", "sk", "sv", "tr", "vi",
+    ]
+
+    private static func initialLanguageSelection() -> String {
+        let defaults = UserDefaults.standard
+        if let stored = defaults.string(forKey: "languageCode"), !stored.isEmpty {
+            if stored == "system" || supportedLanguageSelections.contains(stored) {
+                return stored
+            }
+        }
+        if let firstLanguage = (defaults.array(forKey: "AppleLanguages") as? [String])?.first,
            !firstLanguage.isEmpty {
-            return firstLanguage
+            if supportedLanguageSelections.contains(firstLanguage) {
+                return firstLanguage
+            }
+            if firstLanguage.hasPrefix("zh-Hans") { return "zh-Hans" }
+            if firstLanguage.hasPrefix("zh-Hant") { return "zh-Hant" }
+            let prefix = String(firstLanguage.split(separator: "-").first ?? "")
+            if supportedLanguageSelections.contains(prefix) {
+                return prefix
+            }
         }
         return "system"
-    }()
-    @EnvironmentObject private var appSettings: SettingsStore
+    }
 
     // Custom language
     let languageMapping: [String: String] = [
@@ -82,17 +102,10 @@ struct SettingsView: View {
                     }
                     .pickerStyle(.menu)
                     .onChange(of: localisation) { newValue in
+                        appSettings.languageCode = newValue
                         if newValue == "system" {
-                            appSettings.languageCode = ""
                             UserDefaults.standard.removeObject(forKey: "AppleLanguages")
-                        } else if newValue.contains("en-GB") || newValue.contains("zh") || newValue.contains("es-419") {
-                            let parts = newValue.components(separatedBy: "-")
-                            if let code = parts.last {
-                                appSettings.languageCode = code
-                            }
-                            UserDefaults.standard.set([newValue], forKey: "AppleLanguages")
                         } else {
-                            appSettings.languageCode = ""
                             UserDefaults.standard.set([newValue], forKey: "AppleLanguages")
                         }
                         UIApplication.shared.confirmAlert(
@@ -114,6 +127,7 @@ struct SettingsView: View {
                     if DebugStuff {
                         Text("Language: \(localisation)")
                         Button("Reset Language") {
+                            appSettings.languageCode = "Base"
                             UserDefaults.standard.set(["Base"], forKey: "AppleLanguages")
                             UIApplication.shared.confirmAlert(title: "Restart Required", body: "The app needs to restart.", onOK: {
                                 exitGracefully()

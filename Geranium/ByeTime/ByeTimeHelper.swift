@@ -53,7 +53,7 @@ func DisableScreenTime(screentimeagentd: Bool, usagetrackingd: Bool, homed: Bool
     }
 
     // Remove ScreenTime preferences if STA respawned it (STA= ScreenTimeAgent)
-    if !FileManager.default.fileExists(atPath: STBckPath) {
+    if FileManager.default.fileExists(atPath: STString) {
         let removeResult2 = DaemonClient.shared.removeItem(at: STPath)
         if !removeResult2.succeeded {
             do {
@@ -127,23 +127,34 @@ private func removeScreenTimePreferences() {
 
 private func restoreScreenTimePreferences(from backupPath: String) {
     let copyResult = DaemonClient.shared.copy(from: URL(fileURLWithPath: backupPath), to: STPath)
-    if !copyResult.succeeded {
-        sendLog("ST_REENABLE_COPY_ERR: filecopy failed with code \(copyResult.exitCode)")
-        do {
-            try FileManager.default.copyItem(atPath: backupPath, toPath: STString)
-        } catch {
-            sendLog("ST_REENABLE_COPY_ERR: \(error.localizedDescription)")
-        }
+    if copyResult.succeeded {
+        doStuff()
+        return
     }
-    // Always proceed so the four launchd daemons can still be re-enabled.
-    doStuff()
+    sendLog("ST_REENABLE_COPY_ERR: filecopy failed with code \(copyResult.exitCode)")
+    do {
+        try FileManager.default.copyItem(atPath: backupPath, toPath: STString)
+        doStuff()
+    } catch {
+        sendLog("ST_REENABLE_COPY_ERR: \(error.localizedDescription)")
+        // Always proceed so the four launchd daemons can still be re-enabled,
+        // but tell the user that their preferences were not restored.
+        doStuff(backupRestoreFailed: true)
+    }
 }
 
-func doStuff() {
+func doStuff(backupRestoreFailed: Bool = false) {
     let entriesToRemove = ["com.apple.familycircled", "com.apple.UsageTrackingAgent", "com.apple.ScreenTimeAgent", "com.apple.homed"]
     do {
         try PlistService.shared.removeDisabledDaemons(entriesToRemove)
-        UIApplication.shared.alert(title: "Done !", body: "Please manually reboot your device", withButton: false)
+        if backupRestoreFailed {
+            UIApplication.shared.alert(
+                title: String(localized: "Preferences not restored"),
+                body: String(localized: "The disabled daemons were re-enabled, but Screen Time preferences could not be restored. Please manually reboot your device.")
+            )
+        } else {
+            UIApplication.shared.alert(title: "Done !", body: "Please manually reboot your device", withButton: false)
+        }
     } catch {
         sendLog("ST_REENABLE_ERR_PLIST: \(error.localizedDescription)")
         UIApplication.shared.alert(title: "Error", body: "Failed to update disabled daemons. Please try again.")

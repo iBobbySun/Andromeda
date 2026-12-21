@@ -462,8 +462,7 @@ final class ScheduledLocationManager: ObservableObject {
 
     private let store: JSONFileStore<[ScheduledLocation]>
     private let catchUpDefaultsKey = "scheduledLocationCaughtUpByID"
-    private let fingerprintDefaultsKey = "scheduledDaemonFingerprint"
-    private let installedDefaultsKey = "scheduledDaemonInstalled"
+    private let helperFingerprintDefaultsKey = "scheduledDaemonHelperFingerprint"
     private let lastLocalStopDefaultsKey = "scheduledDaemonLastLocalStopAt"
     private let syncQueue = DispatchQueue(label: "com.son3ra1n.andromeda.schedule.sync")
     private var heartbeatTimer: Timer?
@@ -1039,21 +1038,16 @@ final class ScheduledLocationManager: ObservableObject {
         return version
     }
 
-    /// Stable fingerprint of everything that affects the installed daemon.
-    private func currentFingerprint(_ snapshot: [ScheduledLocation]? = nil) -> String {
-        let calendar = Calendar.current
-        let payloads = (snapshot ?? tasks).map { DaemonSchedulePayload(task: $0, calendar: calendar) }
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys]
-        let data = (try? encoder.encode(payloads)) ?? Data()
+    /// Fingerprint of the installed daemon binary contract. Schedules are
+    /// intentionally excluded because the resident daemon polls
+    /// `schedules.json` and must not be reinstalled on every task edit.
+    private func currentHelperFingerprint() -> String {
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
-        // Reinstall when the bundled helper binary itself changes (e.g. a
-        // development rebuild with the same marketing version).
         let helperPath = DaemonClient.shared.helperPath
         let attributes = try? FileManager.default.attributesOfItem(atPath: helperPath)
         let helperSize = (attributes?[.size] as? NSNumber)?.int64Value ?? 0
         let helperDate = (attributes?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0
-        return "\(version)|\(Self.requiredDaemonProtocolVersion)|\(helperSize)|\(Int(helperDate))|\(data.base64EncodedString())"
+        return "\(version)|\(Self.requiredDaemonProtocolVersion)|\(helperSize)|\(Int(helperDate))"
     }
 
     func syncDaemon(completion: (() -> Void)? = nil) {
@@ -1075,7 +1069,6 @@ final class ScheduledLocationManager: ObservableObject {
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
             var message = ""
             var installed = false
-            var cleanupSucceeded = false
 
             if let data = try? encoder.encode(schedules) {
                 let url = URL(fileURLWithPath: Self.schedulesPath)
@@ -1112,7 +1105,13 @@ final class ScheduledLocationManager: ObservableObject {
 
             let heartbeatFresh = Self.heartbeatIsFresh()
             let protocolUpToDate = Self.heartbeatProtocolVersion() >= Self.requiredDaemonProtocolVersion
-            if heartbeatFresh && protocolUpToDate {
+            let helperFingerprint = self.currentHelperFingerprint()
+            let storedHelperFingerprint = AppGroupPaths.sharedDefaults?
+                .string(forKey: self.helperFingerprintDefaultsKey)
+            let helperChanged = storedHelperFingerprint != nil
+                && storedHelperFingerprint != helperFingerprint
+            let needsHelperReinstall = !schedulable.isEmpty && helperChanged
+            if heartbeatFresh && protocolUpToDate && !needsHelperReinstall {
                 // The resident daemon is already running at a compatible protocol
                 // version; schedules were just rewritten and picked up on next poll.
                 installed = true
@@ -1122,7 +1121,6 @@ final class ScheduledLocationManager: ObservableObject {
             } else if schedulable.isEmpty {
                 let result = DaemonClient.shared.uninstallScheduleDaemon(label: Self.daemonLabel)
                 installed = false
-                cleanupSucceeded = result.succeeded
                 if result.succeeded {
                     if message.isEmpty {
                         message = String(localized: "No enabled tasks; daemon removed")
@@ -1155,8 +1153,6 @@ final class ScheduledLocationManager: ObservableObject {
                 }
             }
 
-            let fingerprint = self.currentFingerprint(snapshot)
-
             DispatchQueue.main.async {
                 self.daemonInstalled = installed
                 self.lastSyncMessage = message
@@ -1174,10 +1170,9 @@ final class ScheduledLocationManager: ObservableObject {
                         self.lastSyncMessage = "\(message) · \(trimmed)"
                     }
                 }
-                if installed || cleanupSucceeded {
-                    let defaults = AppGroupPaths.sharedDefaults
-                    defaults?.set(fingerprint, forKey: self.fingerprintDefaultsKey)
-                    defaults?.set(installed, forKey: self.installedDefaultsKey)
+                if installed {
+                    AppGroupPaths.sharedDefaults?
+                        .set(helperFingerprint, forKey: self.helperFingerprintDefaultsKey)
                 }
                 completion?()
             }
