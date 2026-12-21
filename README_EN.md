@@ -10,7 +10,7 @@
 [![iOS](https://img.shields.io/badge/iOS-15.0%2B-indigo.svg?style=for-the-badge&logo=apple)](https://github.com/iBobbySun/Andromeda)
 [![TrollStore](https://img.shields.io/badge/Requires-TrollStore-purple.svg?style=for-the-badge)](https://github.com/opa334/TrollStore)
 [![License](https://img.shields.io/badge/License-GPL--3.0-blue.svg?style=for-the-badge)](LICENSE.md)
-[![Version](https://img.shields.io/badge/Version-2.6.11-green.svg?style=for-the-badge)](https://github.com/iBobbySun/Andromeda/releases)
+[![Version](https://img.shields.io/badge/Version-2.7.0-green.svg?style=for-the-badge)](https://github.com/iBobbySun/Andromeda/releases)
 
 **Andromeda** is a powerful, modern iOS utility app featuring location simulation, route navigation, system cleaning, daemon management, and much more — all wrapped in a glassmorphism UI.
 
@@ -18,16 +18,21 @@
 
 ---
 
-## 🆕 What's New in v2.6.11
+## 🆕 What's New in v2.7.0
 
 For full release notes, see [CHANGELOG.md](CHANGELOG.md).
 
-- **🗺️ Live Scheduled Route Map Overlay (Protocol v4)**: Displays the active scheduled route polyline, start/destination pins, and 1 Hz moving marker directly on the main map; upgrades the daemon to protocol v4 with seamless **Pause / Resume** support (zero-jump resume).
-- **🎛️ Unified On-Map Route Controls**: Reuses the bottom-left `Pause / Resume`, `Stop Route`, and progress capsule controls for running scheduled routes; stopping returns to real GPS while keeping the route previewed with `Start Route` + `Clear Route`; adds **Show on Map / View on Map** in Scheduled Location and syncs active scheduled route status inside the Route sheet.
-- **📍 Locate Button Fix & Read-Only Daemon Health**: Centers on the active moving/simulated position or real GPS without popping up `"Error"` dialogs, persists local stop timestamps across relaunches, and replaces the side-effectful "Test Daemon Now" button with read-only heartbeat info (PID, protocol version, timestamp).
+- **🧱 Static Core Package `AndromedaCore` & 147 Automated Tests**: Extracted coordinate transforms, GPX parsing, schedule/conflict engines, route interpolation/simplification, batch import parsing, favorite models, Cleaner path planning, and plist coding into a UI-free static Swift Package (88 Swift tests), paired with shared `TestVectors/` and Objective-C host tests in `RootHelperTests/` (59 tests) to guarantee App ↔ daemon math parity.
+- **🧩 Full App, UI & RootHelper Modularization with Zero Swift Warnings**: Decoupled settings, storage, playback, Daemon v4 client, and plist services; split `ScheduledLocationsView`, `FavoritesView`, `RouteSimView`, and `LocSimView` with a unified `AppNavigationContainer`; split `RootHelper/main.m` into focused modules, aligned the Share Extension to iOS 15.0, cleared all Swift compiler warnings, and kept protocol v4 and on-disk formats 100% compatible.
+- **🛡️ Permission/Safety Hardening & UI Fixes**: Fixed the `GeraniumRootHelper` `daemonperm` decimal-`644` bug (now octal `0644`), real file command exit codes, and non-UTF-8 `strcmp` guard; hardened `PlistService` backup staging, ByeTime/DaemonMan error alerts, and Cleaner safe-path validation (with lazy container scanning); fixed bookmark index shifts, double GCJ-02 offsets, saved-route endpoint population, GPX destination CRS conversion, and iOS 15 stack navigation.
 
 <details>
-<summary>Previous highlights in v2.6.10 / v2.6.9 / v2.6.8 / v2.6.7 / v2.6.6 / v2.6.5 / v2.6.4 / v2.6.3 / v2.6.2 / v2.6.0 (Live Speed / Batch Import / Scheduled Route / Scheduled Location / On-Map Route Controls / Sort / Markers / Start-Stop / China CRS Fix)</summary>
+<summary>Previous highlights in v2.6.11 / v2.6.10 / v2.6.9 / v2.6.8 / v2.6.7 / v2.6.6 / v2.6.5 / v2.6.4 / v2.6.3 / v2.6.2 / v2.6.0 (Scheduled Route Map / Live Speed / Batch Import / Scheduled Location / On-Map Route Controls / Sort / Markers / Start-Stop / China CRS Fix)</summary>
+
+- **v2.6.11**:
+  - **🗺️ Live Scheduled Route Map Overlay (Protocol v4)**: Displays the active scheduled route polyline, start/destination pins, and 1 Hz moving marker directly on the main map; upgrades the daemon to protocol v4 with seamless **Pause / Resume** support (zero-jump resume).
+  - **🎛️ Unified On-Map Route Controls**: Reuses the bottom-left `Pause / Resume`, `Stop Route`, and progress capsule controls for running scheduled routes; stopping returns to real GPS while keeping the route previewed with `Start Route` + `Clear Route`; adds **Show on Map / View on Map** in Scheduled Location and syncs active scheduled route status inside the Route sheet.
+  - **📍 Locate Button Fix & Read-Only Daemon Health**: Centers on the active moving/simulated position or real GPS without popping up `"Error"` dialogs, persists local stop timestamps across relaunches, and replaces the side-effectful "Test Daemon Now" button with read-only heartbeat info (PID, protocol version, timestamp).
 
 - **v2.6.10**:
   - **⚡ Live Speed Adjustment for Active Scheduled Routes (Protocol v3)**: Added a live 0.1x–10.0x speed slider right inside the Active Scheduled Route banner with seamless, zero-jump speed transitions, real-time ETA recalculation, saved task speed persistence, and an upcoming-task overlap hint.
@@ -154,7 +159,7 @@ See [docs/USER_GUIDE.md](docs/USER_GUIDE.md) for the complete user guide (Simpli
 
 ### Steps
 
-1. Download the latest `Andromeda_v2.6.11.tipa` from the [**Releases**](https://github.com/iBobbySun/Andromeda/releases) page.
+1. Download the latest `Andromeda_v2.7.0.tipa` from the [**Releases**](https://github.com/iBobbySun/Andromeda/releases) page.
 2. Open **TrollStore** on your iPhone.
 3. Tap **+** and select the downloaded `.tipa` file.
 4. Tap **Install**.
