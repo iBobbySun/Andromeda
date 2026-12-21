@@ -1,5 +1,5 @@
 {
-  "description": "Shared mostRecentCandidate vectors for AndromedaCore.ScheduleEngine (Swift) and RootHelper SCHCandidateDate (Objective-C). Weekdays use NSCalendar numbering: 1 = Sunday ... 7 = Saturday.",
+  "description": "Shared mostRecentCandidate vectors for AndromedaCore.ScheduleEngine (Swift) and RootHelper RHMostRecentCandidate (Objective-C). Weekdays use NSCalendar numbering: 1 = Sunday ... 7 = Saturday.",
   "timezone": "Asia/Shanghai",
   "calendar": "gregorian",
   "cases": [

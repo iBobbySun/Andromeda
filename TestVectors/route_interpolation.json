@@ -1,5 +1,5 @@
 {
-  "description": "Shared route geometry vectors for AndromedaCore.RouteInterpolator / SpeedModel (Swift) and RootHelper SCHHaversineMeters / coordinateAtDistance / SCHBaseSpeedForTravelMode (Objective-C). Distances in meters; coordinates in WGS-84 degrees.",
+  "description": "Shared route geometry vectors for AndromedaCore.RouteInterpolator / SpeedModel (Swift) and RootHelper RHRouteMath (Objective-C). Distances in meters; coordinates in WGS-84 degrees.",
   "routes": {
     "two_point_segment": [
       {

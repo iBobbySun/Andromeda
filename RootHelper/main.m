@@ -6,6 +6,8 @@
 #import <spawn.h>
 #import <objc/runtime.h>
 #import "TSUtil.h"
+#import "RHRouteMath.h"
+#import "RHSchedulerMath.h"
 #import <sys/utsname.h>
 
 #if __has_include(<SpringBoardServices/SpringBoardServices.h>)
@@ -239,36 +241,6 @@ static NSString* SCHPlistDestPath(NSString* label)
 	return [NSString stringWithFormat:@"%@/Library/LaunchDaemons/%@.plist", SCHJailbreakPrefix(), label];
 }
 
-static int SCHRunCommand(NSString* executable, NSArray<NSString*>* arguments)
-{
-	NSArray<NSString*>* argvArray = [@[executable] arrayByAddingObjectsFromArray:arguments];
-	NSUInteger count = argvArray.count;
-	char** argv = (char**)malloc((count + 1) * sizeof(char*));
-	for (NSUInteger i = 0; i < count; i++) {
-		argv[i] = strdup(argvArray[i].UTF8String);
-	}
-	argv[count] = NULL;
-
-	pid_t pid = 0;
-	int spawnError = posix_spawn(&pid, executable.UTF8String, NULL, NULL, argv, NULL);
-	for (NSUInteger i = 0; i < count; i++) free(argv[i]);
-	free(argv);
-	if (spawnError != 0) {
-		SCHLog([NSString stringWithFormat:@"posix_spawn failed for %@: %d", executable, spawnError]);
-		return spawnError;
-	}
-
-	int status = 0;
-	while (waitpid(pid, &status, 0) == -1 && errno == EINTR) {}
-	if (WIFEXITED(status)) return WEXITSTATUS(status);
-	return -1;
-}
-
-static NSString* SCHShellQuote(NSString* string)
-{
-	return [NSString stringWithFormat:@"'%@'", [string stringByReplacingOccurrencesOfString:@"'" withString:@"'\\''"]];
-}
-
 static NSArray<NSString*>* SCHLaunchctlCandidates(void)
 {
 	NSMutableArray<NSString*>* candidates = [NSMutableArray array];
@@ -486,63 +458,6 @@ static BOOL SCHWriteState(NSDictionary* state)
 	return ok;
 }
 
-static NSInteger SCHIntValue(NSDictionary* task, NSString* key, NSInteger fallback)
-{
-	id value = task[key];
-	if ([value isKindOfClass:[NSNumber class]]) return [value integerValue];
-	return fallback;
-}
-
-static NSDate* SCHCandidateDate(NSDictionary* task, NSDate* now, NSCalendar* calendar)
-{
-	// The resident scheduler polls every few seconds, so occurrences must
-	// not be treated as due before their actual time (the old launchd
-	// StartCalendarInterval path needed a lead at the minute boundary).
-	NSDate* effectiveNow = now;
-	NSInteger hour = SCHIntValue(task, @"hour", 0);
-	NSInteger minute = SCHIntValue(task, @"minute", 0);
-	NSString* repeat = [task[@"repeat"] isKindOfClass:[NSString class]] ? task[@"repeat"] : @"daily";
-
-	if ([repeat isEqualToString:@"once"]) {
-		NSDateComponents* components = [[NSDateComponents alloc] init];
-		components.year = SCHIntValue(task, @"year", 0);
-		components.month = SCHIntValue(task, @"month", 0);
-		components.day = SCHIntValue(task, @"day", 0);
-		components.hour = hour;
-		components.minute = minute;
-		components.second = 0;
-		NSDate* candidate = [calendar dateFromComponents:components];
-		if (!candidate || [candidate compare:effectiveNow] == NSOrderedDescending) return nil;
-		return candidate;
-	}
-
-	NSDateComponents* todayComponents = [calendar components:(NSCalendarUnitYear | NSCalendarUnitMonth | NSCalendarUnitDay) fromDate:now];
-	NSInteger maxBack = [repeat isEqualToString:@"weekly"] ? 7 : 1;
-	NSArray* weekdays = [task[@"weekdays"] isKindOfClass:[NSArray class]] ? task[@"weekdays"] : @[];
-
-	for (NSInteger offset = 0; offset <= maxBack; offset++) {
-		NSDate* day = (offset == 0) ? now : [calendar dateByAddingUnit:NSCalendarUnitDay value:-offset toDate:now options:0];
-		if (!day) continue;
-		NSDateComponents* components = [calendar components:(NSCalendarUnitYear | NSCalendarUnitMonth | NSCalendarUnitDay | NSCalendarUnitWeekday) fromDate:day];
-		if ([repeat isEqualToString:@"weekly"]) {
-			BOOL weekdayMatches = NO;
-			for (id weekday in weekdays) {
-				if ([weekday isKindOfClass:[NSNumber class]] && [weekday integerValue] == components.weekday) {
-					weekdayMatches = YES;
-					break;
-				}
-			}
-			if (!weekdayMatches) continue;
-		}
-		components.hour = hour;
-		components.minute = minute;
-		components.second = 0;
-		NSDate* candidate = [calendar dateFromComponents:components];
-		if (candidate && [candidate compare:effectiveNow] != NSOrderedDescending) return candidate;
-	}
-	return nil;
-}
-
 static NSString* SCHTaskID(NSDictionary* task)
 {
 	return [task[@"id"] isKindOfClass:[NSString class]] ? task[@"id"] : @"";
@@ -611,21 +526,9 @@ static int SCHConsumeStopRouteSignal(void)
 	return 1;
 }
 
-static double SCHHaversineMeters(double lat1, double lon1, double lat2, double lon2)
-{
-	const double radius = 6371000.0;
-	double dLat = (lat2 - lat1) * M_PI / 180.0;
-	double dLon = (lon2 - lon1) * M_PI / 180.0;
-	double rLat1 = lat1 * M_PI / 180.0;
-	double rLat2 = lat2 * M_PI / 180.0;
-	double a = sin(dLat / 2.0) * sin(dLat / 2.0) + cos(rLat1) * cos(rLat2) * sin(dLon / 2.0) * sin(dLon / 2.0);
-	double c = 2.0 * atan2(sqrt(a), sqrt(MAX(0.0, 1.0 - a)));
-	return radius * c;
-}
-
 @interface SCHActiveRoute : NSObject {
 @public
-	CLLocationCoordinate2D* _coords;
+	RHCoordinate* _coords;
 	double* _cumulativeDistances;
 }
 @property (nonatomic, copy) NSString* taskID;
@@ -685,7 +588,7 @@ static double SCHHaversineMeters(double lat1, double lon1, double lat2, double l
 	if (_coords) { free(_coords); _coords = NULL; }
 	if (_cumulativeDistances) { free(_cumulativeDistances); _cumulativeDistances = NULL; }
 
-	_coords = (CLLocationCoordinate2D*)calloc(raw.count, sizeof(CLLocationCoordinate2D));
+	_coords = (RHCoordinate*)calloc(raw.count, sizeof(RHCoordinate));
 	_cumulativeDistances = (double*)calloc(raw.count, sizeof(double));
 	if (!_coords || !_cumulativeDistances) {
 		if (_coords) { free(_coords); _coords = NULL; }
@@ -715,16 +618,8 @@ static double SCHHaversineMeters(double lat1, double lon1, double lat2, double l
 			}
 		}
 		if (!valid) continue;
-		_coords[count] = CLLocationCoordinate2DMake(lat, lon);
-		if (count == 0) {
-			_cumulativeDistances[0] = 0.0;
-		} else {
-			double seg = SCHHaversineMeters(
-				_coords[count - 1].latitude, _coords[count - 1].longitude,
-				_coords[count].latitude, _coords[count].longitude
-			);
-			_cumulativeDistances[count] = _cumulativeDistances[count - 1] + seg;
-		}
+		_coords[count].latitude = lat;
+		_coords[count].longitude = lon;
 		count++;
 	}
 
@@ -736,53 +631,16 @@ static double SCHHaversineMeters(double lat1, double lon1, double lat2, double l
 	}
 
 	_pointCount = count;
-	_totalDistance = _cumulativeDistances[count - 1];
+	_totalDistance = RHRouteCumulativeDistances(_coords, count, _cumulativeDistances);
 	return YES;
 }
 
 - (CLLocationCoordinate2D)coordinateAtDistance:(double)targetDist outProgress:(double*)outProgress outFinished:(BOOL*)outFinished
 {
-	if (_pointCount < 2 || !_coords || !_cumulativeDistances) {
-		if (outProgress) *outProgress = 1.0;
-		if (outFinished) *outFinished = YES;
-		return CLLocationCoordinate2DMake(0, 0);
-	}
-
-	if (_totalDistance <= 0.0 || targetDist >= _totalDistance) {
-		if (outProgress) *outProgress = 1.0;
-		if (outFinished) *outFinished = YES;
-		return _coords[_pointCount - 1];
-	}
-
-	if (targetDist <= 0.0) {
-		if (outProgress) *outProgress = 0.0;
-		if (outFinished) *outFinished = NO;
-		return _coords[0];
-	}
-
-	NSUInteger lo = 0;
-	NSUInteger hi = _pointCount - 1;
-	while (lo + 1 < hi) {
-		NSUInteger mid = lo + (hi - lo) / 2;
-		if (_cumulativeDistances[mid] <= targetDist) {
-			lo = mid;
-		} else {
-			hi = mid;
-		}
-	}
-
-	double d0 = _cumulativeDistances[lo];
-	double d1 = _cumulativeDistances[hi];
-	double seg = d1 - d0;
-	double t = seg > 0.0 ? (targetDist - d0) / seg : 0.0;
-	t = MIN(1.0, MAX(0.0, t));
-
-	double lat = _coords[lo].latitude + (_coords[hi].latitude - _coords[lo].latitude) * t;
-	double lon = _coords[lo].longitude + (_coords[hi].longitude - _coords[lo].longitude) * t;
-
-	if (outProgress) *outProgress = MIN(1.0, MAX(0.0, targetDist / MAX(_totalDistance, 1.0)));
-	if (outFinished) *outFinished = NO;
-	return CLLocationCoordinate2DMake(lat, lon);
+	RHCoordinate coordinate = RHRouteCoordinateAtDistance(
+		_coords, _pointCount, _cumulativeDistances, _totalDistance, targetDist, outProgress, outFinished
+	);
+	return CLLocationCoordinate2DMake(coordinate.latitude, coordinate.longitude);
 }
 
 - (CLLocationCoordinate2D)advanceToDate:(NSDate*)now outProgress:(double*)outProgress outFinished:(BOOL*)outFinished
@@ -808,7 +666,7 @@ static double SCHHaversineMeters(double lat1, double lon1, double lat2, double l
 	self.lastStepAt = now;
 	self.speedMps = MAX(newSpeedMps, 0.1);
 	if (newMultiplier > 0.0) {
-		self.speedMultiplier = MIN(MAX(newMultiplier, 0.1), 10.0);
+		self.speedMultiplier = RHClampSpeedMultiplier(newMultiplier);
 	}
 }
 
@@ -845,20 +703,13 @@ static double SCHHaversineMeters(double lat1, double lon1, double lat2, double l
 static SCHActiveRoute* gActiveRoute = nil;
 static time_t gLastActiveRouteWrite = 0;
 
-static double SCHBaseSpeedForTravelMode(NSString* travelMode)
-{
-	if ([travelMode isEqualToString:@"Walking"]) return 5.0 / 3.6;
-	if ([travelMode isEqualToString:@"Cycling"]) return 20.0 / 3.6;
-	return 50.0 / 3.6;
-}
-
 static NSDictionary* SCHActiveRouteDictionary(SCHActiveRoute* route, double progress, double lat, double lon)
 {
 	NSDate* now = [NSDate date];
 	NSDate* estEnd = [now dateByAddingTimeInterval:[route remainingDuration]];
 	double safeMultiplier = route.speedMultiplier > 0.0
 		? route.speedMultiplier
-		: MIN(MAX(route.speedMps / MAX(SCHBaseSpeedForTravelMode(route.travelMode), 0.1), 0.1), 10.0);
+		: RHClampSpeedMultiplier(route.speedMps / MAX(RHBaseSpeedForTravelMode(route.travelMode), 0.1));
 	return @{
 		@"taskID": route.taskID ?: @"",
 		@"taskName": route.taskName ?: @"",
@@ -938,10 +789,10 @@ static BOOL SCHStartRouteTaskWithOverrides(
 	double baseSpeedMps = MAX([task[@"routeSpeedMps"] doubleValue], 0.1);
 	double speedMps = speedMpsOverride > 0.0 ? MAX(speedMpsOverride, 0.1) : baseSpeedMps;
 	double speedMultiplier = speedMultiplierOverride > 0.0
-		? MIN(MAX(speedMultiplierOverride, 0.1), 10.0)
+		? RHClampSpeedMultiplier(speedMultiplierOverride)
 		: ([task[@"routeSpeedMultiplier"] isKindOfClass:[NSNumber class]]
-			? MIN(MAX([task[@"routeSpeedMultiplier"] doubleValue], 0.1), 10.0)
-			: MIN(MAX(speedMps / MAX(SCHBaseSpeedForTravelMode(travelMode), 0.1), 0.1), 10.0));
+			? RHClampSpeedMultiplier([task[@"routeSpeedMultiplier"] doubleValue])
+			: RHClampSpeedMultiplier(speedMps / MAX(RHBaseSpeedForTravelMode(travelMode), 0.1)));
 	double altitude = [task[@"altitude"] doubleValue];
 	BOOL stopOnArrival = [task[@"stopOnArrival"] isKindOfClass:[NSNumber class]] ? [task[@"stopOnArrival"] boolValue] : NO;
 
@@ -1061,11 +912,11 @@ static void SCHConsumeRouteControl(void)
 	id speedMultObj = cmd[@"speedMultiplier"];
 	if ([speedMpsObj isKindOfClass:[NSNumber class]] || [speedMultObj isKindOfClass:[NSNumber class]]) {
 		double newMult = [speedMultObj isKindOfClass:[NSNumber class]]
-			? MIN(MAX([speedMultObj doubleValue], 0.1), 10.0)
+			? RHClampSpeedMultiplier([speedMultObj doubleValue])
 			: route.speedMultiplier;
 		double newMps = [speedMpsObj isKindOfClass:[NSNumber class]]
 			? MAX([speedMpsObj doubleValue], 0.1)
-			: MAX(SCHBaseSpeedForTravelMode(route.travelMode) * newMult, 0.1);
+			: RHEffectiveSpeed(route.travelMode, newMult);
 		[route updateSpeedMps:newMps multiplier:newMult atDate:now];
 		changed = YES;
 	}
@@ -1287,8 +1138,8 @@ static int SCHDoScheduleFire(NSString* label)
 			BOOL liveUpdated = NO;
 			double taskSpeedMps = MAX([matchingActiveTask[@"routeSpeedMps"] doubleValue], 0.1);
 			double taskSpeedMult = [matchingActiveTask[@"routeSpeedMultiplier"] isKindOfClass:[NSNumber class]]
-				? MIN(MAX([matchingActiveTask[@"routeSpeedMultiplier"] doubleValue], 0.1), 10.0)
-				: MIN(MAX(taskSpeedMps / MAX(SCHBaseSpeedForTravelMode(gActiveRoute.travelMode), 0.1), 0.1), 10.0);
+				? RHClampSpeedMultiplier([matchingActiveTask[@"routeSpeedMultiplier"] doubleValue])
+				: RHClampSpeedMultiplier(taskSpeedMps / MAX(RHBaseSpeedForTravelMode(gActiveRoute.travelMode), 0.1));
 			if (fabs(taskSpeedMps - gActiveRoute.speedMps) > 0.01) {
 				[gActiveRoute updateSpeedMps:taskSpeedMps multiplier:taskSpeedMult atDate:now];
 				liveUpdated = YES;
@@ -1322,7 +1173,7 @@ static int SCHDoScheduleFire(NSString* label)
 		if (![entry isKindOfClass:[NSDictionary class]]) continue;
 		NSDictionary* task = entry;
 		if ([task[@"enabled"] isKindOfClass:[NSNumber class]] && ![task[@"enabled"] boolValue]) continue;
-		NSDate* candidate = SCHCandidateDate(task, now, calendar);
+		NSDate* candidate = RHMostRecentCandidate(task, now, calendar);
 		if (!candidate) continue;
 		// Ignore stale occurrences (e.g. task created earlier today, or a
 		// one-off from long ago) beyond a 12h catch-up window.
