@@ -8,6 +8,7 @@
 import SwiftUI
 import AlertKit
 import CoreLocation
+import AndromedaCore
 
 struct Bookmark: Identifiable {
     var id = UUID()
@@ -23,12 +24,7 @@ struct BookMarkSlider: View {
     @State private var name = ""
     @State private var result: Bool = false
     @AppStorage("isMika") var isMika: Bool = false
-    @State private var bookmarks: [Bookmark] = BookMarkRetrieve().compactMap { dict in
-        guard let name = dict["name"] as? String,
-              let lat = dict["lat"] as? Double,
-              let long = dict["long"] as? Double else { return nil }
-        return Bookmark(name: name, lat: lat, long: long)
-    }
+    @State private var bookmarks: [Bookmark] = BookMarkSlider.loadBookmarks()
 
     var body: some View {
         NavigationView {
@@ -73,25 +69,19 @@ struct BookMarkSlider: View {
                                 textFieldPlaceHolder: String(localized: "Example...")
                             ) { enteredText, _ in
                                 let bookmarkName = enteredText ?? "Unknown"
-                                result = BookMarkSave(lat: lat, long: long, name: bookmarkName)
-                                bookmarks = BookMarkRetrieve().compactMap { dict in
-                                    guard let name = dict["name"] as? String,
-                                          let lat = dict["lat"] as? Double,
-                                          let long = dict["long"] as? Double else { return nil }
-                                    return Bookmark(name: name, lat: lat, long: long)
-                                }
+                                FavoriteStore.shared.add(FavoritePlace(name: bookmarkName, latitude: lat, longitude: long))
+                                successVibrate()
+                                result = true
+                                bookmarks = BookMarkSlider.loadBookmarks()
                             }
 
                         } else {
                             UIApplication.shared.confirmAlert(title: "Your position is set to 0", body: "Are you sure you want to continue? This might be a mistake; try picking somewhere on the map", onOK: {
                                 UIApplication.shared.TextFieldAlert(title: "Enter bookmark name", textFieldPlaceHolder: "Example...", completion: { enteredText, _ in
-                                    result = BookMarkSave(lat: lat, long: long, name: enteredText ?? "Unknown")
-                                    bookmarks = BookMarkRetrieve().compactMap { dict in
-                                        guard let name = dict["name"] as? String,
-                                              let lat = dict["lat"] as? Double,
-                                              let long = dict["long"] as? Double else { return nil }
-                                        return Bookmark(name: name, lat: lat, long: long)
-                                    }
+                                    FavoriteStore.shared.add(FavoritePlace(name: enteredText ?? "Unknown", latitude: lat, longitude: long))
+                                    successVibrate()
+                                    result = true
+                                    bookmarks = BookMarkSlider.loadBookmarks()
                                     AlertKitAPI.present(
                                         title: "Added !",
                                         icon: .done,
@@ -131,12 +121,7 @@ struct BookMarkSlider: View {
                 if isThereAnyMika(), !isMika {
                     UIApplication.shared.confirmAlert(title:"Mika's LocSim bookmarks/records detected.", body: "Do you want to import them ?", onOK: {
                         importMika()
-                        bookmarks = BookMarkRetrieve().compactMap { dict in
-                            guard let name = dict["name"] as? String,
-                                  let lat = dict["lat"] as? Double,
-                                  let long = dict["long"] as? Double else { return nil }
-                            return Bookmark(name: name, lat: lat, long: long)
-                        }
+                        bookmarks = BookMarkSlider.loadBookmarks()
                         isMika.toggle()
                     }, noCancel: false, yes: true)
                 }
@@ -146,7 +131,9 @@ struct BookMarkSlider: View {
 
     private func deleteBookmark(at offsets: IndexSet) {
         bookmarks.remove(atOffsets: offsets)
-        updateBookmarks()
+        FavoriteStore.shared.replaceAll(bookmarks.map {
+            FavoritePlace(name: $0.name, latitude: $0.lat, longitude: $0.long)
+        })
         AlertKitAPI.present(
             title: String(localized: "Deleted!"),
             icon: .done,
@@ -154,11 +141,10 @@ struct BookMarkSlider: View {
             haptic: .success
         )
     }
-    let sharedUserDefaultsSuiteName = "group.live.cclerc.geraniumBookmarks"
-    private func updateBookmarks() {
-        let sharedUserDefaults = UserDefaults(suiteName: sharedUserDefaultsSuiteName)
-        sharedUserDefaults?.set(bookmarks.map { ["name": $0.name, "lat": $0.lat, "long": $0.long] }, forKey: "bookmarks")
-        sharedUserDefaults?.synchronize()
+    private static func loadBookmarks() -> [Bookmark] {
+        FavoriteStore.shared.load().map {
+            Bookmark(name: $0.name, lat: $0.latitude, long: $0.longitude)
+        }
     }
     
     func close() {

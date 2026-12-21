@@ -1041,14 +1041,14 @@ struct LocSimView: View {
     }
 
     private func persistRealMapCoordinate(_ coord: CLLocationCoordinate2D) {
-        let defaults = UserDefaults(suiteName: sharedUserDefaultsSuiteName)
+        let defaults = AppGroupPaths.sharedDefaults
         defaults?.set(coord.latitude, forKey: "locsim_last_real_map_lat")
         defaults?.set(coord.longitude, forKey: "locsim_last_real_map_lon")
     }
 
     private func loadPersistedRealMapCoordinate() {
         guard lastRealMapCoordinate == nil else { return }
-        let defaults = UserDefaults(suiteName: sharedUserDefaultsSuiteName)
+        let defaults = AppGroupPaths.sharedDefaults
         guard let savedLat = defaults?.object(forKey: "locsim_last_real_map_lat") as? Double,
               let savedLon = defaults?.object(forKey: "locsim_last_real_map_lon") as? Double,
               (savedLat != 0 || savedLon != 0) else {

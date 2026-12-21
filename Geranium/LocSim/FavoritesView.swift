@@ -21,7 +21,7 @@ struct FavoritesView: View {
     @ObservedObject private var savedRouteManager = SavedRouteManager.shared
 
     @State private var selectedTab: FavoriteTab = .locations
-    @State private var bookmarks: [[String: Any]] = []
+    @State private var bookmarks: [FavoritePlace] = []
     @State private var showAddSheet = false
     @State private var newName = ""
 
@@ -151,8 +151,12 @@ struct FavoritesView: View {
                     currentLong: currentLong,
                     hasActiveLocation: hasActiveLocation
                 ) { updatedLat, updatedLon, updatedName in
-                    _ = BookMarkUpdate(at: editable.index, lat: updatedLat, long: updatedLon, name: updatedName)
-                    bookmarks = BookMarkRetrieve()
+                    _ = FavoriteStore.shared.update(
+                        at: editable.index,
+                        with: FavoritePlace(name: updatedName, latitude: updatedLat, longitude: updatedLon)
+                    )
+                    successVibrate()
+                    bookmarks = FavoriteStore.shared.load()
                 }
             }
             .sheet(item: $routeBeingEdited) { route in
@@ -161,7 +165,7 @@ struct FavoritesView: View {
                 }
             }
             .onAppear {
-                bookmarks = BookMarkRetrieve()
+                bookmarks = FavoriteStore.shared.load()
             }
         }
     }
@@ -189,9 +193,9 @@ struct FavoritesView: View {
         } else {
             List {
                 ForEach(Array(bookmarks.enumerated()), id: \.offset) { index, bookmark in
-                    let name = bookmark["name"] as? String ?? String(localized: "Unknown")
-                    let lat = bookmark["lat"] as? Double ?? 0
-                    let long = bookmark["long"] as? Double ?? 0
+                    let name = bookmark.name
+                    let lat = bookmark.latitude
+                    let long = bookmark.longitude
 
                     Button(action: {
                         guard !isReordering else { return }
@@ -258,7 +262,7 @@ struct FavoritesView: View {
                 }
                 .onMove { from, to in
                     bookmarks.move(fromOffsets: from, toOffset: to)
-                    BookMarkMove(fromOffsets: from, toOffset: to)
+                    FavoriteStore.shared.move(fromOffsets: from, toOffset: to)
                 }
             }
             .environment(\.editMode, $listEditMode)
@@ -557,27 +561,24 @@ struct FavoritesView: View {
             targetLon = wgs.longitude
         }
 
-        _ = BookMarkSave(lat: targetLat, long: targetLon, name: trimmedName)
-        bookmarks = BookMarkRetrieve()
+        FavoriteStore.shared.add(FavoritePlace(name: trimmedName, latitude: targetLat, longitude: targetLon))
+        successVibrate()
+        bookmarks = FavoriteStore.shared.load()
         resetAddFavoriteFields()
         showAddSheet = false
         AlertKitAPI.present(title: String(localized: "Saved!"), icon: .done, style: .iOS17AppleMusic, haptic: .success)
     }
 
     private func convertLegacyBookmarkToWgs84(at index: Int) {
-        var allBookmarks = BookMarkRetrieve()
-        guard index < allBookmarks.count,
-              let lat = allBookmarks[index]["lat"] as? Double,
-              let long = allBookmarks[index]["long"] as? Double else {
-            return
-        }
-        let wgs = CoordTransform.gcj02ToWgs84(CLLocationCoordinate2D(latitude: lat, longitude: long))
-        allBookmarks[index]["lat"] = wgs.latitude
-        allBookmarks[index]["long"] = wgs.longitude
-
-        let sharedUserDefaults = UserDefaults(suiteName: sharedUserDefaultsSuiteName)
-        sharedUserDefaults?.set(allBookmarks, forKey: "bookmarks")
-        bookmarks = allBookmarks
+        let allBookmarks = FavoriteStore.shared.load()
+        guard index >= 0, index < allBookmarks.count else { return }
+        let existing = allBookmarks[index]
+        let wgs = CoordTransform.gcj02ToWgs84(CLLocationCoordinate2D(latitude: existing.latitude, longitude: existing.longitude))
+        _ = FavoriteStore.shared.update(
+            at: index,
+            with: FavoritePlace(name: existing.name, latitude: wgs.latitude, longitude: wgs.longitude)
+        )
+        bookmarks = FavoriteStore.shared.load()
         AlertKitAPI.present(
             title: String(localized: "Converted to WGS-84!"),
             icon: .done,
@@ -587,12 +588,8 @@ struct FavoritesView: View {
     }
 
     private func deleteBookmark(at index: Int) {
-        var allBookmarks = BookMarkRetrieve()
-        guard index >= 0 && index < allBookmarks.count else { return }
-        allBookmarks.remove(at: index)
-        let sharedUserDefaults = UserDefaults(suiteName: sharedUserDefaultsSuiteName)
-        sharedUserDefaults?.set(allBookmarks, forKey: "bookmarks")
-        bookmarks = allBookmarks
+        guard FavoriteStore.shared.delete(at: index) else { return }
+        bookmarks = FavoriteStore.shared.load()
     }
 
     private func categoryColor(for name: String) -> Color {

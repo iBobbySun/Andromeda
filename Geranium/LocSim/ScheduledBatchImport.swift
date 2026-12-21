@@ -24,17 +24,12 @@ struct FavoritePlaceRecord: Identifiable, Equatable {
     }
 
     static func loadAll() -> [FavoritePlaceRecord] {
-        return BookMarkRetrieve().enumerated().compactMap { index, dict in
-            guard let name = dict["name"] as? String,
-                  let lat = dict["lat"] as? Double,
-                  let lon = dict["long"] as? Double else {
-                return nil
-            }
+        return FavoriteStore.shared.load().enumerated().map { index, place in
             return FavoritePlaceRecord(
-                id: "\(index)_\(name)",
-                name: name,
-                latitude: lat,
-                longitude: lon
+                id: "\(index)_\(place.name)",
+                name: place.name,
+                latitude: place.latitude,
+                longitude: place.longitude
             )
         }
     }

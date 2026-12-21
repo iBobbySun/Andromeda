@@ -1162,13 +1162,8 @@ struct FavoriteLocationPickerSheet: View {
                 }
             }
             .onAppear {
-                items = BookMarkRetrieve().enumerated().compactMap { index, bookmark in
-                    guard let lat = bookmark["lat"] as? Double,
-                          let long = bookmark["long"] as? Double else {
-                        return nil
-                    }
-                    let name = bookmark["name"] as? String ?? String(localized: "Unknown")
-                    return SavedLocationItem(id: index, name: name, lat: lat, long: long)
+                items = FavoriteStore.shared.load().enumerated().map { index, place in
+                    return SavedLocationItem(id: index, name: place.name, lat: place.latitude, long: place.longitude)
                 }
             }
         }

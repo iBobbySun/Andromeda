@@ -817,12 +817,7 @@ final class ScheduledLocationManager: ObservableObject {
     /// app sandbox and the launchd daemon (important on RootHide, where the
     /// jailbreak and app filesystem views differ).
     static var daemonDirectory: String {
-        if let url = FileManager.default.containerURL(
-            forSecurityApplicationGroupIdentifier: sharedUserDefaultsSuiteName
-        ) {
-            return url.path
-        }
-        return "/var/mobile/Library/Andromeda"
+        AppGroupPaths.daemonDirectory
     }
     static var schedulesPath: String { daemonDirectory + "/schedules.json" }
     static var statePath: String { daemonDirectory + "/schedule-state.json" }
@@ -935,7 +930,7 @@ final class ScheduledLocationManager: ObservableObject {
         return nil
     }
 
-    private let fileName = "scheduled_locations.json"
+    private let store: JSONFileStore<[ScheduledLocation]>
     private let catchUpDefaultsKey = "scheduledLocationCaughtUpByID"
     private let fingerprintDefaultsKey = "scheduledDaemonFingerprint"
     private let installedDefaultsKey = "scheduledDaemonInstalled"
@@ -949,7 +944,17 @@ final class ScheduledLocationManager: ObservableObject {
     private var pendingPauseOverride: (taskID: String, isPaused: Bool, until: Date)? = nil
 
     private init() {
-        if let savedStopTs = UserDefaults(suiteName: sharedUserDefaultsSuiteName)?.object(forKey: lastLocalStopDefaultsKey) as? Double {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        store = JSONFileStore<[ScheduledLocation]>(
+            url: AppGroupPaths.fileURL(named: "scheduled_locations.json"),
+            encoder: encoder,
+            decoder: decoder
+        )
+        if let savedStopTs = AppGroupPaths.sharedDefaults?.object(forKey: lastLocalStopDefaultsKey) as? Double {
             lastLocalStopAt = Date(timeIntervalSince1970: savedStopTs)
         }
         load()
@@ -959,7 +964,7 @@ final class ScheduledLocationManager: ObservableObject {
 
     private func setLastLocalStopAt(_ date: Date?) {
         lastLocalStopAt = date
-        let defaults = UserDefaults(suiteName: sharedUserDefaultsSuiteName)
+        let defaults = AppGroupPaths.sharedDefaults
         if let date = date {
             defaults?.set(date.timeIntervalSince1970, forKey: lastLocalStopDefaultsKey)
         } else {
@@ -969,31 +974,22 @@ final class ScheduledLocationManager: ObservableObject {
 
     // MARK: Persistence
 
-    private var storageURL: URL {
-        if let groupURL = FileManager.default.containerURL(
-            forSecurityApplicationGroupIdentifier: sharedUserDefaultsSuiteName
-        ) {
-            return groupURL.appendingPathComponent(fileName)
-        }
-        let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!
-        return documents.appendingPathComponent(fileName)
-    }
-
     private func load() {
-        guard FileManager.default.fileExists(atPath: storageURL.path),
-              let data = try? Data(contentsOf: storageURL) else { return }
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        guard let decoded = try? decoder.decode([ScheduledLocation].self, from: data) else { return }
-        tasks = decoded
+        do {
+            if let decoded = try store.load() {
+                tasks = decoded
+            }
+        } catch {
+            StorageLog.logger.error("Failed to load scheduled locations: \(error.localizedDescription, privacy: .public)")
+        }
     }
 
     private func save() {
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        guard let data = try? encoder.encode(tasks) else { return }
-        try? data.write(to: storageURL, options: .atomic)
+        do {
+            try store.save(tasks)
+        } catch {
+            StorageLog.logger.error("Failed to save scheduled locations: \(error.localizedDescription, privacy: .public)")
+        }
     }
 
     // MARK: Route coordinate storage
@@ -1012,29 +1008,45 @@ final class ScheduledLocationManager: ObservableObject {
         }
         let compact = simplified.map { [$0.latitude, $0.longitude] }
         let url = Self.routeFileURL(for: taskID)
-        try? FileManager.default.createDirectory(
-            at: url.deletingLastPathComponent(),
-            withIntermediateDirectories: true
-        )
-        guard let data = try? JSONSerialization.data(withJSONObject: compact, options: []) else { return }
-        try? data.write(to: url, options: .atomic)
+        do {
+            try FileManager.default.createDirectory(
+                at: url.deletingLastPathComponent(),
+                withIntermediateDirectories: true
+            )
+            let data = try JSONSerialization.data(withJSONObject: compact, options: [])
+            try data.write(to: url, options: .atomic)
+        } catch {
+            StorageLog.logger.error("Failed to save scheduled route coordinates: \(error.localizedDescription, privacy: .public)")
+        }
     }
 
     func loadRouteCoordinates(for taskID: UUID) -> [CLLocationCoordinate2D] {
         let url = Self.routeFileURL(for: taskID)
-        guard let data = try? Data(contentsOf: url),
-              let array = try? JSONSerialization.jsonObject(with: data) as? [[Double]] else {
+        guard FileManager.default.fileExists(atPath: url.path) else { return [] }
+        do {
+            let data = try Data(contentsOf: url)
+            guard let array = try JSONSerialization.jsonObject(with: data) as? [[Double]] else {
+                StorageLog.logger.error("Unexpected scheduled route coordinate format for \(taskID.uuidString, privacy: .public)")
+                return []
+            }
+            return array.compactMap { pair in
+                guard pair.count >= 2 else { return nil }
+                return CLLocationCoordinate2D(latitude: pair[0], longitude: pair[1])
+            }
+        } catch {
+            StorageLog.logger.error("Failed to load scheduled route coordinates: \(error.localizedDescription, privacy: .public)")
             return []
-        }
-        return array.compactMap { pair in
-            guard pair.count >= 2 else { return nil }
-            return CLLocationCoordinate2D(latitude: pair[0], longitude: pair[1])
         }
     }
 
     func removeRouteCoordinates(for taskID: UUID) {
         let url = Self.routeFileURL(for: taskID)
-        try? FileManager.default.removeItem(at: url)
+        guard FileManager.default.fileExists(atPath: url.path) else { return }
+        do {
+            try FileManager.default.removeItem(at: url)
+        } catch {
+            StorageLog.logger.error("Failed to remove scheduled route coordinates: \(error.localizedDescription, privacy: .public)")
+        }
     }
 
     // MARK: Mutations
@@ -1630,7 +1642,7 @@ final class ScheduledLocationManager: ObservableObject {
                     }
                 }
                 if installed || cleanupSucceeded {
-                    let defaults = UserDefaults(suiteName: sharedUserDefaultsSuiteName)
+                    let defaults = AppGroupPaths.sharedDefaults
                     defaults?.set(fingerprint, forKey: self.fingerprintDefaultsKey)
                     defaults?.set(installed, forKey: self.installedDefaultsKey)
                 }
@@ -1869,7 +1881,7 @@ final class ScheduledLocationManager: ObservableObject {
     func markCaughtUp(task: ScheduledLocation, at candidate: Date) {
         var caughtUp = loadCaughtUpMap()
         caughtUp[task.id.uuidString] = Self.isoString(candidate)
-        UserDefaults(suiteName: sharedUserDefaultsSuiteName)?.set(caughtUp, forKey: catchUpDefaultsKey)
+        AppGroupPaths.sharedDefaults?.set(caughtUp, forKey: catchUpDefaultsKey)
 
         let timestamp = Self.isoString(candidate)
         DispatchQueue.global(qos: .utility).async {
@@ -1878,7 +1890,7 @@ final class ScheduledLocationManager: ObservableObject {
     }
 
     private func loadCaughtUpMap() -> [String: String] {
-        return UserDefaults(suiteName: sharedUserDefaultsSuiteName)?
+        return AppGroupPaths.sharedDefaults?
             .dictionary(forKey: catchUpDefaultsKey) as? [String: String] ?? [:]
     }
 

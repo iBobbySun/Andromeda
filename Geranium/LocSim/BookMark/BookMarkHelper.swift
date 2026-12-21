@@ -7,43 +7,7 @@
 
 import Foundation
 import SwiftUI
-
-let sharedUserDefaultsSuiteName = "group.live.cclerc.geraniumBookmarks"
-
-func BookMarkSave(lat: Double, long: Double, name: String) -> Bool {
-    let bookmark: [String: Any] = ["name": name, "lat": lat, "long": long]
-    var bookmarks = BookMarkRetrieve()
-    bookmarks.append(bookmark)
-    let sharedUserDefaults = UserDefaults(suiteName: sharedUserDefaultsSuiteName)
-    sharedUserDefaults?.set(bookmarks, forKey: "bookmarks")
-    successVibrate()
-    return true
-}
-
-func BookMarkRetrieve() -> [[String: Any]] {
-    let sharedUserDefaults = UserDefaults(suiteName: sharedUserDefaultsSuiteName)
-    if let bookmarks = sharedUserDefaults?.array(forKey: "bookmarks") as? [[String: Any]] {
-        return bookmarks
-    } else {
-        return []
-    }
-}
-
-func BookMarkUpdate(at index: Int, lat: Double, long: Double, name: String) -> Bool {
-    var bookmarks = BookMarkRetrieve()
-    guard index >= 0 && index < bookmarks.count else { return false }
-    bookmarks[index] = ["name": name, "lat": lat, "long": long]
-    let sharedUserDefaults = UserDefaults(suiteName: sharedUserDefaultsSuiteName)
-    sharedUserDefaults?.set(bookmarks, forKey: "bookmarks")
-    successVibrate()
-    return true
-}
-
-func BookMarkMove(fromOffsets source: IndexSet, toOffset destination: Int) {
-    var bookmarks = BookMarkRetrieve()
-    bookmarks.move(fromOffsets: source, toOffset: destination)
-    UserDefaults(suiteName: sharedUserDefaultsSuiteName)?.set(bookmarks, forKey: "bookmarks")
-}
+import AndromedaCore
 
 func isThereAnyMika() -> Bool {
     let plistPath = "/var/mobile/Library/Preferences/com.mika.LocationSimulation.plist"
@@ -87,7 +51,8 @@ func importMika() {
                 if let la = dataDict["la"] as? Double,
                    let lo = dataDict["lo"] as? Double,
                    let remark = dataDict["remark"] as? String {
-                    BookMarkSave(lat: la, long: lo, name: remark)
+                    FavoriteStore.shared.add(FavoritePlace(name: remark, latitude: la, longitude: lo))
+                    successVibrate()
                 }
             }
         } else {
