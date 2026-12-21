@@ -3,6 +3,7 @@ import SwiftUI
 import CoreLocation
 import MobileCoreServices
 import UniformTypeIdentifiers
+import AndromedaCore
 
 class ActionViewController: UIViewController {
 
@@ -40,7 +41,8 @@ class ActionViewController: UIViewController {
                                 DispatchQueue.main.async {
                                     let bookmarkName = self.textField.text
                                     let wgsCoord = CoordTransform.mapToWgs84(
-                                        CLLocationCoordinate2D(latitude: latitudeDouble, longitude: longitudeDouble)
+                                        CLLocationCoordinate2D(latitude: latitudeDouble, longitude: longitudeDouble),
+                                        mode: .current
                                     )
                                     print(self.BookMarkSave(lat: wgsCoord.latitude, long: wgsCoord.longitude, name: bookmarkName ?? ""))
                                     self.done()

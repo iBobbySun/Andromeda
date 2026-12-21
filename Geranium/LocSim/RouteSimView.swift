@@ -4,6 +4,7 @@
 import SwiftUI
 import MapKit
 import AlertKit
+import AndromedaCore
 
 struct RouteSimSheet: View {
     @ObservedObject var routeSimulator: RouteSimulator
@@ -950,7 +951,7 @@ struct RouteSimSheet: View {
     }
 
     private func selectFavoriteLocation(_ item: SavedLocationItem, target: FavoritePickerTarget) {
-        let mapCoord = CoordTransform.wgs84ToMap(CLLocationCoordinate2D(latitude: item.lat, longitude: item.long))
+        let mapCoord = CoordTransform.wgs84ToMap(CLLocationCoordinate2D(latitude: item.lat, longitude: item.long), mode: .current)
 
         if target == .start {
             startCoord = mapCoord

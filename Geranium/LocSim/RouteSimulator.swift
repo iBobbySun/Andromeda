@@ -9,6 +9,7 @@ import Foundation
 import CoreLocation
 import MapKit
 import UIKit
+import AndromedaCore
 
 enum TravelMode: String, CaseIterable {
     case walking = "Walking"
@@ -184,7 +185,7 @@ class RouteSimulator: NSObject, ObservableObject, CLLocationManagerDelegate {
         route.polyline.getCoordinates(&mapCoords, range: NSRange(location: 0, length: pointCount))
 
         // Convert Apple Maps coordinates to WGS-84 internally (zero shift outside Mainland China)
-        rawWgs84Coordinates = mapCoords.map { CoordTransform.mapToWgs84($0) }
+        rawWgs84Coordinates = mapCoords.map { CoordTransform.mapToWgs84($0, mode: .current) }
         currentRouteSource = .appleMaps
         currentRouteDistance = route.distance
         routePolyline = route.polyline
@@ -262,7 +263,7 @@ class RouteSimulator: NSObject, ObservableObject, CLLocationManagerDelegate {
         let totalDistance = totalDistanceMeters(of: wgsCoords)
         currentRouteDistance = totalDistance
 
-        var displayCoords = wgsCoords.map { CoordTransform.wgs84ToMap($0) }
+        var displayCoords = wgsCoords.map { CoordTransform.wgs84ToMap($0, mode: .current) }
         let polyline = MKPolyline(coordinates: &displayCoords, count: displayCoords.count)
 
         availableRoutes = []
@@ -463,7 +464,7 @@ class RouteSimulator: NSObject, ObservableObject, CLLocationManagerDelegate {
         wgsCoord.latitude += latJitter
         wgsCoord.longitude += lngJitter
 
-        let displayCoord = CoordTransform.wgs84ToMap(wgsCoord)
+        let displayCoord = CoordTransform.wgs84ToMap(wgsCoord, mode: .current)
         DispatchQueue.main.async { [weak self] in
             self?.currentPosition = displayCoord
         }

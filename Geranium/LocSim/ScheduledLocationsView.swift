@@ -9,6 +9,7 @@ import SwiftUI
 import MapKit
 import CoreLocation
 import Combine
+import AndromedaCore
 
 struct ScheduledLocationsView: View {
     @Binding var isPresented: Bool
@@ -1268,7 +1269,7 @@ struct ScheduledLocationEditor: View {
                 onSearch: { searchRouteEndpoint(isStart: true) },
                 onPickFavorite: { activeSheet = .routeStartFavorite },
                 onSelectResult: { item in
-                    let wgs = CoordTransform.mapToWgs84(item.placemark.coordinate)
+                    let wgs = CoordTransform.mapToWgs84(item.placemark.coordinate, mode: .current)
                     setRouteStart(coord: wgs, name: item.name ?? String(localized: "Start"))
                 },
                 onApplyManual: { applyRouteManualCoordinate(isStart: true) }
@@ -1303,7 +1304,7 @@ struct ScheduledLocationEditor: View {
                 onSearch: { searchRouteEndpoint(isStart: false) },
                 onPickFavorite: { activeSheet = .routeEndFavorite },
                 onSelectResult: { item in
-                    let wgs = CoordTransform.mapToWgs84(item.placemark.coordinate)
+                    let wgs = CoordTransform.mapToWgs84(item.placemark.coordinate, mode: .current)
                     setRouteEnd(coord: wgs, name: item.name ?? String(localized: "Destination"))
                 },
                 onApplyManual: { applyRouteManualCoordinate(isStart: false) }
@@ -1718,7 +1719,7 @@ struct ScheduledLocationEditor: View {
     }
 
     private func selectSearchResult(_ item: MKMapItem) {
-        let wgs = CoordTransform.mapToWgs84(item.placemark.coordinate)
+        let wgs = CoordTransform.mapToWgs84(item.placemark.coordinate, mode: .current)
         setCoordinate(wgs)
         if name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, let placeName = item.name {
             name = placeName
@@ -1883,8 +1884,8 @@ struct ScheduledLocationEditor: View {
         routeErrorMessage = nil
 
         let request = MKDirections.Request()
-        request.source = MKMapItem(placemark: MKPlacemark(coordinate: CoordTransform.wgs84ToMap(startWgs)))
-        request.destination = MKMapItem(placemark: MKPlacemark(coordinate: CoordTransform.wgs84ToMap(endWgs)))
+        request.source = MKMapItem(placemark: MKPlacemark(coordinate: CoordTransform.wgs84ToMap(startWgs, mode: .current)))
+        request.destination = MKMapItem(placemark: MKPlacemark(coordinate: CoordTransform.wgs84ToMap(endWgs, mode: .current)))
         request.transportType = routeTravelMode.transportType
         request.requestsAlternateRoutes = true
 
@@ -1913,7 +1914,7 @@ struct ScheduledLocationEditor: View {
                     let count = route.polyline.pointCount
                     var mapCoords = [CLLocationCoordinate2D](repeating: CLLocationCoordinate2D(), count: count)
                     route.polyline.getCoordinates(&mapCoords, range: NSRange(location: 0, length: count))
-                    let wgsCoords = mapCoords.map { CoordTransform.mapToWgs84($0) }
+                    let wgsCoords = mapCoords.map { CoordTransform.mapToWgs84($0, mode: .current) }
                     return CalculatedRouteOption(index: idx, route: route, wgsCoordinates: wgsCoords)
                 }
                 selectCalculatedRoute(at: 0)

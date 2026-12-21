@@ -8,6 +8,7 @@
 import SwiftUI
 import MapKit
 import AlertKit
+import AndromedaCore
 
 struct FavoritesView: View {
     @Binding var isPresented: Bool
@@ -509,7 +510,7 @@ struct FavoritesView: View {
 
     private func selectSearchResult(_ item: MKMapItem) {
         let raw = item.placemark.coordinate
-        let wgs = CoordTransform.mapToWgs84(raw)
+        let wgs = CoordTransform.mapToWgs84(raw, mode: .current)
         selectedSearchMapCoord = raw
         selectedSearchWgs84 = wgs
         selectedSearchPlaceName = item.name ?? String(localized: "Selected")
@@ -1074,7 +1075,7 @@ private struct EditBookmarkSheet: View {
 
     private func selectSearchResult(_ item: MKMapItem) {
         let raw = item.placemark.coordinate
-        let wgs = CoordTransform.mapToWgs84(raw)
+        let wgs = CoordTransform.mapToWgs84(raw, mode: .current)
         selectedSearchMapCoord = raw
         selectedSearchWgs84 = wgs
         selectedSearchPlaceName = item.name ?? String(localized: "Selected")
@@ -1142,8 +1143,8 @@ struct EditRouteSheet: View {
         _workingCoordinates = State(initialValue: route.coordinates)
         _startSearchText = State(initialValue: route.startName)
         _endSearchText = State(initialValue: route.endName)
-        _recalcStartCoord = State(initialValue: route.coordinates.first.map { CoordTransform.wgs84ToMap($0.clCoordinate) })
-        _recalcEndCoord = State(initialValue: route.coordinates.last.map { CoordTransform.wgs84ToMap($0.clCoordinate) })
+        _recalcStartCoord = State(initialValue: route.coordinates.first.map { CoordTransform.wgs84ToMap($0.clCoordinate, mode: .current) })
+        _recalcEndCoord = State(initialValue: route.coordinates.last.map { CoordTransform.wgs84ToMap($0.clCoordinate, mode: .current) })
     }
 
     private var workingDistanceText: String {
@@ -1464,7 +1465,7 @@ struct EditRouteSheet: View {
     }
 
     private func selectFavoriteEndpoint(_ item: SavedLocationItem, target: FavoritePickerTarget) {
-        let mapCoord = CoordTransform.wgs84ToMap(CLLocationCoordinate2D(latitude: item.lat, longitude: item.long))
+        let mapCoord = CoordTransform.wgs84ToMap(CLLocationCoordinate2D(latitude: item.lat, longitude: item.long), mode: .current)
         if target == .start {
             recalcStartCoord = mapCoord
             startSearchText = item.name
@@ -1517,7 +1518,7 @@ struct EditRouteSheet: View {
         var mapCoords = [CLLocationCoordinate2D](repeating: CLLocationCoordinate2D(), count: count)
         mkRoute.polyline.getCoordinates(&mapCoords, range: NSRange(location: 0, length: count))
 
-        let wgsCoords = mapCoords.map { CoordTransform.mapToWgs84($0) }
+        let wgsCoords = mapCoords.map { CoordTransform.mapToWgs84($0, mode: .current) }
         workingCoordinates = wgsCoords.map { CodableCoordinate($0) }
         workingDistance = mkRoute.distance
         workingSourceType = .appleMaps

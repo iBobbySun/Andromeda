@@ -8,6 +8,7 @@
 
 import SwiftUI
 import CoreLocation
+import AndromedaCore
 
 struct ScheduledBatchImportView: View {
     let existingTasks: [ScheduledLocation]

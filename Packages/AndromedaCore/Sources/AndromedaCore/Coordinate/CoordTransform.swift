@@ -1,6 +1,6 @@
 //
 //  CoordTransform.swift
-//  Andromeda
+//  AndromedaCore
 //
 //  Created by acg7878 on 28.07.25.
 //
@@ -9,68 +9,34 @@ import CoreLocation
 import Foundation
 
 /// Supported coordinate reference systems for manual input and GPX import.
-enum CoordinateSystem: String, CaseIterable, Codable, Identifiable {
+public enum CoordinateSystem: String, CaseIterable, Codable, Identifiable {
     case wgs84 = "wgs84"
     case gcj02 = "gcj02"
     case bd09 = "bd09"
 
-    var id: String { rawValue }
+    public var id: String { rawValue }
 
-    var shortName: String {
+    public var shortName: String {
         switch self {
         case .wgs84: return "WGS-84"
         case .gcj02: return "GCJ-02"
         case .bd09: return "BD-09"
         }
     }
-
-    var localizedDisplayName: String {
-        switch self {
-        case .wgs84: return String(localized: "WGS-84 (GPS / Overseas / Standard GPX)")
-        case .gcj02: return String(localized: "GCJ-02 (Amap / Tencent / Apple China)")
-        case .bd09: return String(localized: "BD-09 (Baidu Maps)")
-        }
-    }
 }
 
 /// Strategy for handling Apple Maps GCJ-02 offset in Mainland China vs overseas.
-enum ChinaCorrectionMode: String, CaseIterable, Codable, Identifiable {
+public enum ChinaCorrectionMode: String, CaseIterable, Codable, Identifiable {
     case auto = "auto"
     case off = "off"
     case always = "always"
 
-    var id: String { rawValue }
-
-    var localizedTitle: String {
-        switch self {
-        case .auto: return String(localized: "Auto (Mainland China Only)")
-        case .off: return String(localized: "Off (Pure WGS-84)")
-        case .always: return String(localized: "Always On (Force GCJ-02)")
-        }
-    }
-
-    private static let suiteName = "group.live.cclerc.geraniumBookmarks"
-    private static let storageKey = "chinaCorrectionMode"
-
-    static var current: ChinaCorrectionMode {
-        get {
-            let defaults = UserDefaults(suiteName: suiteName) ?? UserDefaults.standard
-            if let raw = defaults.string(forKey: storageKey),
-               let mode = ChinaCorrectionMode(rawValue: raw) {
-                return mode
-            }
-            return .auto
-        }
-        set {
-            let defaults = UserDefaults(suiteName: suiteName) ?? UserDefaults.standard
-            defaults.set(newValue.rawValue, forKey: storageKey)
-        }
-    }
+    public var id: String { rawValue }
 }
 
 /// A utility for converting coordinates between WGS-84, GCJ-02, and BD-09,
 /// with accurate Mainland China boundary checks for overseas compatibility.
-struct CoordTransform {
+public struct CoordTransform {
 
     // MARK: - Geodetic Constants
 
@@ -85,9 +51,9 @@ struct CoordTransform {
 
     // MARK: - Unified Boundary APIs
 
-    static func shouldApplyChinaCorrection(
+    public static func shouldApplyChinaCorrection(
         for coordinate: CLLocationCoordinate2D,
-        mode: ChinaCorrectionMode = .current
+        mode: ChinaCorrectionMode = .auto
     ) -> Bool {
         switch mode {
         case .off:
@@ -100,9 +66,9 @@ struct CoordTransform {
     }
 
     /// Converts a coordinate obtained from Apple MapKit (tap / search / directions) to WGS-84.
-    static func mapToWgs84(
+    public static func mapToWgs84(
         _ mapCoordinate: CLLocationCoordinate2D,
-        mode: ChinaCorrectionMode = .current
+        mode: ChinaCorrectionMode = .auto
     ) -> CLLocationCoordinate2D {
         guard shouldApplyChinaCorrection(for: mapCoordinate, mode: mode) else {
             return mapCoordinate
@@ -111,9 +77,9 @@ struct CoordTransform {
     }
 
     /// Converts a WGS-84 coordinate to Apple MapKit display coordinate (GCJ-02 in Mainland China, unchanged overseas).
-    static func wgs84ToMap(
+    public static func wgs84ToMap(
         _ wgsCoordinate: CLLocationCoordinate2D,
-        mode: ChinaCorrectionMode = .current
+        mode: ChinaCorrectionMode = .auto
     ) -> CLLocationCoordinate2D {
         guard shouldApplyChinaCorrection(for: wgsCoordinate, mode: mode) else {
             return wgsCoordinate
@@ -122,7 +88,7 @@ struct CoordTransform {
     }
 
     /// Converts a coordinate from a user-selected CRS into WGS-84.
-    static func toWgs84(
+    public static func toWgs84(
         _ coordinate: CLLocationCoordinate2D,
         from crs: CoordinateSystem
     ) -> CLLocationCoordinate2D {
@@ -137,7 +103,7 @@ struct CoordTransform {
     }
 
     /// Converts GCJ-02 (Mars Coordinates) to WGS-84 (World Geodetic System).
-    static func gcj02ToWgs84(_ gcjCoordinate: CLLocationCoordinate2D) -> CLLocationCoordinate2D {
+    public static func gcj02ToWgs84(_ gcjCoordinate: CLLocationCoordinate2D) -> CLLocationCoordinate2D {
         if !isInMainlandChina(gcjCoordinate) {
             return gcjCoordinate
         }
@@ -145,7 +111,7 @@ struct CoordTransform {
     }
 
     /// Converts WGS-84 (World Geodetic System) to GCJ-02 (Mars Coordinates).
-    static func wgs84ToGcj02(_ wgsCoordinate: CLLocationCoordinate2D) -> CLLocationCoordinate2D {
+    public static func wgs84ToGcj02(_ wgsCoordinate: CLLocationCoordinate2D) -> CLLocationCoordinate2D {
         if !isInMainlandChina(wgsCoordinate) {
             return wgsCoordinate
         }
@@ -153,7 +119,7 @@ struct CoordTransform {
     }
 
     /// Converts BD-09 (Baidu) to GCJ-02 (Mars).
-    static func bd09ToGcj02(_ bdCoordinate: CLLocationCoordinate2D) -> CLLocationCoordinate2D {
+    public static func bd09ToGcj02(_ bdCoordinate: CLLocationCoordinate2D) -> CLLocationCoordinate2D {
         let x = bdCoordinate.longitude - 0.0065
         let y = bdCoordinate.latitude - 0.006
         let z = sqrt(x * x + y * y) - 0.00002 * sin(y * xPi)
@@ -165,7 +131,7 @@ struct CoordTransform {
     }
 
     /// Converts GCJ-02 (Mars) to BD-09 (Baidu).
-    static func gcj02ToBd09(_ gcjCoordinate: CLLocationCoordinate2D) -> CLLocationCoordinate2D {
+    public static func gcj02ToBd09(_ gcjCoordinate: CLLocationCoordinate2D) -> CLLocationCoordinate2D {
         let x = gcjCoordinate.longitude
         let y = gcjCoordinate.latitude
         let z = sqrt(x * x + y * y) + 0.00002 * sin(y * xPi)
@@ -177,7 +143,7 @@ struct CoordTransform {
     }
 
     /// Converts BD-09 (Baidu) directly to WGS-84.
-    static func bd09ToWgs84(_ bdCoordinate: CLLocationCoordinate2D) -> CLLocationCoordinate2D {
+    public static func bd09ToWgs84(_ bdCoordinate: CLLocationCoordinate2D) -> CLLocationCoordinate2D {
         let gcj = bd09ToGcj02(bdCoordinate)
         if !isInMainlandChina(gcj) {
             return bdCoordinate
@@ -186,7 +152,7 @@ struct CoordTransform {
     }
 
     /// Converts WGS-84 directly to BD-09 (Baidu).
-    static func wgs84ToBd09(_ wgsCoordinate: CLLocationCoordinate2D) -> CLLocationCoordinate2D {
+    public static func wgs84ToBd09(_ wgsCoordinate: CLLocationCoordinate2D) -> CLLocationCoordinate2D {
         if !isInMainlandChina(wgsCoordinate) {
             return wgsCoordinate
         }
@@ -194,7 +160,7 @@ struct CoordTransform {
     }
 
     /// Parses pasted coordinate strings like "39.9042, 116.4074", "39.9042，116.4074", or "39.9042 116.4074".
-    static func parseCoordinateString(_ text: String) -> (lat: Double, lon: Double)? {
+    public static func parseCoordinateString(_ text: String) -> (lat: Double, lon: Double)? {
         let cleaned = text
             .replacingOccurrences(of: "，", with: ",")
             .replacingOccurrences(of: "(", with: "")
@@ -322,7 +288,7 @@ struct CoordTransform {
     ]
 
     /// Checks whether the coordinate is inside Mainland China (excluding HK, Macau, Taiwan & overseas).
-    static func isInMainlandChina(_ coordinate: CLLocationCoordinate2D) -> Bool {
+    public static func isInMainlandChina(_ coordinate: CLLocationCoordinate2D) -> Bool {
         let lat = coordinate.latitude
         let lon = coordinate.longitude
 
@@ -345,7 +311,7 @@ struct CoordTransform {
     }
 
     /// Backwards-compatible helper: returns true when outside Mainland China.
-    static func isOutOfChina(_ coordinate: CLLocationCoordinate2D) -> Bool {
+    public static func isOutOfChina(_ coordinate: CLLocationCoordinate2D) -> Bool {
         return !isInMainlandChina(coordinate)
     }
 
