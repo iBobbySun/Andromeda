@@ -2,6 +2,12 @@
 
 All notable changes to this fork of **Andromeda** are documented in this file.
 
+## [v2.7.2] - 2026-12-24
+
+### 🐛 Fixed
+
+- **定时定位增加任务入口**：修复 iOS 15 真机右上角工具栏只显示批量导入图标、`+` 不显示的问题；在定时任务列表顶部新增带文字的「增加定时任务」按钮，右上角工具栏分组改用 `.navigationBarTrailing` 并为 `+` 补充无障碍标签；新增 `Add Scheduled Task` 本地化文案并更新用户手册。
+
 ## [v2.7.1] - 2026-12-21
 
 ### 🐛 Fixed & Hardened
