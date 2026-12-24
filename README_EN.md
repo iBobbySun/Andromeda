@@ -10,7 +10,7 @@
 [![iOS](https://img.shields.io/badge/iOS-15.0%2B-indigo.svg?style=for-the-badge&logo=apple)](https://github.com/iBobbySun/Andromeda)
 [![TrollStore](https://img.shields.io/badge/Requires-TrollStore-purple.svg?style=for-the-badge)](https://github.com/opa334/TrollStore)
 [![License](https://img.shields.io/badge/License-GPL--3.0-blue.svg?style=for-the-badge)](LICENSE.md)
-[![Version](https://img.shields.io/badge/Version-2.7.1-green.svg?style=for-the-badge)](https://github.com/iBobbySun/Andromeda/releases)
+[![Version](https://img.shields.io/badge/Version-2.7.2-green.svg?style=for-the-badge)](https://github.com/iBobbySun/Andromeda/releases)
 
 **Andromeda** is a powerful, modern iOS utility app featuring location simulation, route navigation, system cleaning, daemon management, and much more — all wrapped in a glassmorphism UI.
 
@@ -18,17 +18,20 @@
 
 ---
 
-## 🆕 What's New in v2.7.1
+## 🆕 What's New in v2.7.2
 
 For full release notes, see [CHANGELOG.md](CHANGELOG.md).
 
-- **📍 Scheduled Tasks & Route Fixes**: Fixed manual coordinates being double-converted in the scheduled editor, added comma-decimal input, and cancelled stale search callbacks; changing endpoints or travel mode now invalidates the old route, with explicit selection-version tracking replacing async suppression.
-- **🎮 Simulation Conflicts & State Sync**: Starting map-tap, joystick, favorite, bookmark, or App Profile simulation now stops conflicting local route playback and daemon-held simulation; fixed expired one-off tasks being re-enabled, catch-up stop state, and App Profiles Stop All.
-- **🛠️ Tooling & Cleaner Hardening**: ByeTime now reports preference restore failures; DaemonMan caches labels and fixes Cancel/Reset behavior; Cleaner adds case-insensitive, symlink-aware sensitive path checks; RootHelper uninstall/self-cleanup covers RootHide `.jbroot-*` paths; the share extension save flow is async-safe.
-- **🌐 Other**: Reinstalls the daemon when the helper fingerprint changes, tolerates malformed favorite entries, fixes language picker initialization, adds localization strings, and labels the storage estimate clearly.
+- **➕ Scheduled Task Add Entry**: Added a clearly labeled **Add Scheduled Task** row above the scheduled task list and switched the trailing toolbar group to `.navigationBarTrailing`, fixing the `+` button not rendering on iOS 15 alongside Batch Import; added an accessibility label, zh-Hans localization, and updated the user guide.
 
 <details>
-<summary>Previous highlights in v2.7.0 / v2.6.11 / v2.6.10 / v2.6.9 / v2.6.8 / v2.6.7 / v2.6.6 / v2.6.5 / v2.6.4 / v2.6.3 / v2.6.2 / v2.6.0 (Refactoring / Static Core / 147 Tests / Scheduled Route Map / Live Speed / Batch Import / Scheduled Location / On-Map Route Controls / Sort / Markers / Start-Stop / China CRS Fix)</summary>
+<summary>Previous highlights in v2.7.1 / v2.7.0 / v2.6.11 / v2.6.10 / v2.6.9 / v2.6.8 / v2.6.7 / v2.6.6 / v2.6.5 / v2.6.4 / v2.6.3 / v2.6.2 / v2.6.0 (Scheduled Task Add Entry / Refactoring / Static Core / 147 Tests / Scheduled Route Map / Live Speed / Batch Import / Scheduled Location / On-Map Route Controls / Sort / Markers / Start-Stop / China CRS Fix)</summary>
+
+- **v2.7.1**:
+  - **📍 Scheduled Tasks & Route Fixes**: Fixed manual coordinates being double-converted in the scheduled editor, added comma-decimal input, and cancelled stale search callbacks; changing endpoints or travel mode now invalidates the old route, with explicit selection-version tracking replacing async suppression.
+  - **🎮 Simulation Conflicts & State Sync**: Starting map-tap, joystick, favorite, bookmark, or App Profile simulation now stops conflicting local route playback and daemon-held simulation; fixed expired one-off tasks being re-enabled, catch-up stop state, and App Profiles Stop All.
+  - **🛠️ Tooling & Cleaner Hardening**: ByeTime now reports preference restore failures; DaemonMan caches labels and fixes Cancel/Reset behavior; Cleaner adds case-insensitive, symlink-aware sensitive path checks; RootHelper uninstall/self-cleanup covers RootHide `.jbroot-*` paths; the share extension save flow is async-safe.
+  - **🌐 Other**: Reinstalls the daemon when the helper fingerprint changes, tolerates malformed favorite entries, fixes language picker initialization, adds localization strings, and labels the storage estimate clearly.
 
 - **v2.7.0**:
   - **🧱 Static Core Package `AndromedaCore` & 147 Automated Tests**: Extracted coordinate transforms, GPX parsing, schedule/conflict engines, route interpolation/simplification, batch import parsing, favorite models, Cleaner path planning, and plist coding into a UI-free static Swift Package (88 Swift tests), paired with shared `TestVectors/` and Objective-C host tests in `RootHelperTests/` (59 tests).
@@ -165,7 +168,7 @@ See [docs/USER_GUIDE.md](docs/USER_GUIDE.md) for the complete user guide (Simpli
 
 ### Steps
 
-1. Download the latest `Andromeda_v2.7.1.tipa` from the [**Releases**](https://github.com/iBobbySun/Andromeda/releases) page.
+1. Download the latest `Andromeda_v2.7.2.tipa` from the [**Releases**](https://github.com/iBobbySun/Andromeda/releases) page.
 2. Open **TrollStore** on your iPhone.
 3. Tap **+** and select the downloaded `.tipa` file.
 4. Tap **Install**.
