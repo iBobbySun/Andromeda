@@ -57,6 +57,15 @@ struct ScheduledLocationsView: View {
             List {
                 statusSection
 
+                Section {
+                    Button {
+                        activeSheet = .add
+                    } label: {
+                        Label("Add Scheduled Task", systemImage: "plus.circle.fill")
+                            .font(.subheadline.weight(.semibold))
+                    }
+                }
+
                 if let activeRoute = manager.daemonStatus?.activeRoute {
                     ScheduledActiveRouteBanner(
                         active: activeRoute,
@@ -149,7 +158,7 @@ struct ScheduledLocationsView: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Done") { isPresented = false }
                 }
-                ToolbarItemGroup(placement: .primaryAction) {
+                ToolbarItemGroup(placement: .navigationBarTrailing) {
                     Button {
                         activeSheet = .batchImport
                     } label: {
@@ -162,6 +171,7 @@ struct ScheduledLocationsView: View {
                     } label: {
                         Image(systemName: "plus")
                     }
+                    .accessibilityLabel("Add Scheduled Task")
                 }
             }
             .onReceive(stateRefreshTimer) { _ in
